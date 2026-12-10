@@ -62,6 +62,24 @@ export class NotificationHub {
     });
   }
 
+  async emitTokenUpdated(params: {
+    taskId: string;
+    agentId: string;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens?: number;
+  }): Promise<void> {
+    await this.broadcaster.broadcast({
+      type: 'TOKEN_UPDATED',
+      taskId: params.taskId,
+      agentId: params.agentId,
+      inputTokens: params.inputTokens,
+      outputTokens: params.outputTokens,
+      cachedTokens: params.cachedTokens ?? 0,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   async notifyAllChannels(payload: ChannelNotificationPayload): Promise<void> {
     await this.emitTaskStatusChanged({
       taskId: payload.task.id,

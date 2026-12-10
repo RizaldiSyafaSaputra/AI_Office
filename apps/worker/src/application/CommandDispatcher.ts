@@ -1,6 +1,11 @@
 import fs from 'node:fs/promises';
 import {
+  ProviderRegistry,
+  TokenBudgetGuard,
+} from '@office/ai-core';
+import {
   CreateTaskPayloadSchema,
+  DEFAULT_MAX_TOKENS_PER_TASK,
   RevisePlanPayloadSchema,
   type PlannedStepItem,
 } from '@office/contracts';
@@ -19,28 +24,47 @@ import {
   PathSandbox,
   RepoMapBuilder,
 } from '@office/workspace-tools';
+import { AriaManagerAgent } from '../agents/manager.agent';
 import { NotificationHub } from './NotificationHub';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface CommandDispatcherOptions {
+  googleApiKey?: string;
+  maxTokensPerTask?: number;
+}
+
 /**
  * Satu pintu pemroses seluruh perintah (baik dari Web Command Console maupun Telegram Bot).
- * Mengimplementasikan Approval Gate, Git Auto-Branch Isolation, & Sinkronisasi 2 Arah.
+ * Mengimplementasikan Gemini Manager Planning (Phase 3A), Approval Gate, Git Isolation, & Sinkronisasi 2 Arah.
  */
 export class CommandDispatcher {
   private readonly commandsRepo;
   private readonly tasksRepo;
   private readonly projectsRepo;
   private readonly logsRepo;
+  private readonly managerAgent: AriaManagerAgent | null;
+  private readonly maxTokensPerTask: number;
 
   constructor(
     client: OfficeSupabaseClient,
     private readonly hub: NotificationHub,
+    options: CommandDispatcherOptions = {},
   ) {
     this.commandsRepo = createCommandsRepository(client);
     this.tasksRepo = createTasksRepository(client);
     this.projectsRepo = createProjectsRepository(client);
     this.logsRepo = createLogsRepository(client);
+    this.maxTokensPerTask =
+      options.maxTokensPerTask ?? DEFAULT_MAX_TOKENS_PER_TASK;
+
+    const apiKey = options.googleApiKey?.trim() ?? '';
+    if (apiKey.length > 15 && apiKey !== 'AIzaSy...') {
+      const registry = new ProviderRegistry({ googleApiKey: apiKey });
+      this.managerAgent = new AriaManagerAgent(registry);
+    } else {
+      this.managerAgent = null;
+    }
   }
 
   async processPendingQueue(): Promise<void> {
@@ -170,33 +194,104 @@ export class CommandDispatcher {
       bubbleText: `Memindai Repo-Map ${project.name} (Read-Only)...`,
     });
 
+    let compactMap = '';
     let repoPreviewLines: string[] = [];
     const folderExists = await this.directoryExists(project.local_path);
 
     if (folderExists) {
       const sandbox = new PathSandbox(project.local_path);
       const mapper = new RepoMapBuilder(sandbox);
-      const compactMap = await mapper.buildCompactMap({
+      compactMap = await mapper.buildCompactMap({
         maxDepth: 3,
-        maxFiles: 25,
+        maxFiles: 40,
       });
-      repoPreviewLines = compactMap.split('\n').filter(Boolean).slice(0, 6);
+      repoPreviewLines = compactMap.split('\n').filter(Boolean);
     }
 
-    const steps = this.draftHeuristicSteps(task.prompt, repoPreviewLines);
+    const memories = await this.projectsRepo.getProjectMemories(project.id);
+    const projectMemoryText = memories
+      .map((m) => `## ${m.memory_key}\n${m.content}`)
+      .join('\n\n');
+
+    let steps: PlannedStepItem[];
+    let planSummary = '';
+    let plannerSource = 'fallback-heuristic';
+
+    if (this.managerAgent) {
+      try {
+        const budgetGuard = new TokenBudgetGuard(this.maxTokensPerTask);
+        const aiResult = await this.managerAgent.createPlan({
+          projectName: project.name,
+          instruction: task.prompt,
+          projectMemory: projectMemoryText || undefined,
+          repoMapSnippet: compactMap || undefined,
+          budgetGuard,
+          hooks: {
+            onVisualStateChange: (ev) =>
+              this.hub.emitAgentVisualState({ taskId: task.id, ...ev }),
+            onTokenUsage: async (u) => {
+              await this.tasksRepo.addTaskTokenUsage({
+                taskId: task.id,
+                inputTokens: u.inputTokens,
+                outputTokens: u.outputTokens,
+                cachedTokens: u.cachedTokens,
+              });
+              await this.hub.emitTokenUpdated({
+                taskId: task.id,
+                agentId: u.agentId,
+                inputTokens: u.inputTokens,
+                outputTokens: u.outputTokens,
+                cachedTokens: u.cachedTokens,
+              });
+            },
+            onActivityLog: (log) =>
+              this.logsRepo.appendActivityLog({
+                taskId: task.id,
+                ...log,
+              }),
+          },
+        });
+
+        steps = aiResult.plan.steps;
+        planSummary = `${aiResult.plan.summary} (Risiko: ${aiResult.plan.estimatedRisk.toUpperCase()})`;
+        plannerSource = this.managerAgent.profile.model;
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `[AriaManagerAgent] Gagal memanggil Gemini (${errMsg}), menggunakan fallback planner.`,
+        );
+        steps = this.draftHeuristicSteps(
+          task.prompt,
+          repoPreviewLines.slice(0, 6),
+        );
+        planSummary = `Fallback planner digunakan (${errMsg.slice(0, 120)})`;
+      }
+    } else {
+      steps = this.draftHeuristicSteps(
+        task.prompt,
+        repoPreviewLines.slice(0, 6),
+      );
+      planSummary = 'Mode planner heuristik (GOOGLE_GENERATIVE_AI_API_KEY belum diisi).';
+    }
+
     const planMarkdown = [
-      `### 📋 Rencana Kerja Aria — ${project.name}`,
+      `### 📋 Rencana Kerja Aria (${plannerSource}) — ${project.name}`,
+      `**Ringkasan:** ${planSummary}`,
       `**Instruksi:** ${task.prompt}`,
       folderExists
-        ? `**Workspace Lokal:** \`${project.local_path}\` (${repoPreviewLines.length}+ file terindeks secara *read-only*)`
+        ? `**Workspace Lokal:** \`${project.local_path}\` (${repoPreviewLines.length} file terindeks *read-only*)`
         : `⚠️ **Catatan:** Folder \`${project.local_path}\` tidak ditemukan di PC ini.`,
       '',
       '**Pembagian Tugas Spesialis:**',
-      ...steps.map(
-        (s) => `- **#${s.stepOrder} [@${s.assignedAgent}]** ${s.title}`,
-      ),
+      ...steps.map((s) => {
+        const filesNote =
+          s.targetFiles.length > 0
+            ? ` — Target: \`${s.targetFiles.join('`, `')}\``
+            : '';
+        return `- **#${s.stepOrder} [@${s.assignedAgent}]** ${s.title}${filesNote}`;
+      }),
       '',
-      '_Mode Keamanan: Kode tidak akan disentuh sebelum Anda menekan **Jalankan Plan**, dan seluruh eksekusi diisolasi pada Git branch terpisah._',
+      '_Mode Keamanan: Kode tidak disentuh sebelum Anda menekan **Jalankan Plan**, dan seluruh eksekusi diisolasi pada Git branch terpisah._',
     ].join('\n');
 
     await this.tasksRepo.saveTaskPlanAndSteps({
@@ -205,20 +300,12 @@ export class CommandDispatcher {
       steps,
     });
 
-    await this.logsRepo.appendActivityLog({
-      taskId: task.id,
-      agentId: 'manager',
-      model: 'phase2-planner',
-      actionType: 'PLAN_DRAFTED',
-      message: `Rencana kerja (${steps.length} langkah) siap menunggu persetujuan Boss.`,
-    });
-
     await this.hub.emitAgentVisualState({
       taskId: task.id,
       agentId: 'manager',
       state: 'IDLE',
       targetZone: 'desk',
-      bubbleText: 'Menunggu klik [Jalankan Plan] dari Boss...',
+      bubbleText: `Plan siap (${plannerSource}) — Menunggu approval Boss...`,
     });
 
     const updatedTask = await this.requireTask(task.id);
@@ -228,7 +315,8 @@ export class CommandDispatcher {
       task: updatedTask,
       project,
       steps: savedSteps,
-      headline: `📝 Rencana kerja untuk "${project.name}" siap di-review!`,
+      headline: `📝 Rencana kerja Aria (${plannerSource}) untuk "${project.name}" siap di-review!`,
+      extraNotes: planSummary,
     });
   }
 

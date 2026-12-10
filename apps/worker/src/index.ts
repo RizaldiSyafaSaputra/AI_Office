@@ -11,7 +11,7 @@ import { ACTIVE_OFFICE_STAFF } from './config/staff.registry';
 
 async function bootstrap(): Promise<void> {
   console.log('====================================================');
-  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 2)');
+  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 3A)');
   console.log('====================================================');
   console.log(
     `Tim Aktif (${ACTIVE_OFFICE_STAFF.length} Agent): ${ACTIVE_OFFICE_STAFF.map((a) => `${a.avatarEmoji} ${a.displayName} (${a.id})`).join(', ')}`,
@@ -42,7 +42,20 @@ async function bootstrap(): Promise<void> {
   });
 
   const hub = new NotificationHub(supabaseAdmin);
-  const dispatcher = new CommandDispatcher(supabaseAdmin, hub);
+  const dispatcher = new CommandDispatcher(supabaseAdmin, hub, {
+    googleApiKey: env.GOOGLE_GENERATIVE_AI_API_KEY,
+    maxTokensPerTask: env.MAX_TOKENS_PER_TASK,
+  });
+
+  if (env.GOOGLE_GENERATIVE_AI_API_KEY && env.GOOGLE_GENERATIVE_AI_API_KEY !== 'AIzaSy...') {
+    console.log(
+      `🧠 [AriaManagerAgent] Gemini AI Planner aktif (Model hemat: gemini-2.5-flash, Cap: ${env.MAX_TOKENS_PER_TASK.toLocaleString()} token/task).`,
+    );
+  } else {
+    console.log(
+      'ℹ️  GOOGLE_GENERATIVE_AI_API_KEY belum diisi — berjalan dalam mode fallback planner.',
+    );
+  }
 
   const webSubscriber = new WebQueueSubscriber(supabaseAdmin, dispatcher);
   await webSubscriber.start();

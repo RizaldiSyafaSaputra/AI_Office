@@ -202,5 +202,27 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
 
       if (error) throw error;
     },
+
+    async addTaskTokenUsage(input: {
+      taskId: string;
+      inputTokens: number;
+      outputTokens: number;
+      cachedTokens?: number;
+    }): Promise<void> {
+      const current = await this.getTaskById(input.taskId);
+      if (!current) return;
+
+      const { error } = await client
+        .from('tasks')
+        .update({
+          total_input_tokens: current.total_input_tokens + input.inputTokens,
+          total_output_tokens: current.total_output_tokens + input.outputTokens,
+          total_cached_tokens:
+            current.total_cached_tokens + (input.cachedTokens ?? 0),
+        })
+        .eq('id', input.taskId);
+
+      if (error) throw error;
+    },
   };
 }

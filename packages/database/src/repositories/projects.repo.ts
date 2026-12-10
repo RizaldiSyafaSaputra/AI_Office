@@ -25,6 +25,30 @@ export function createProjectsRepository(client: OfficeSupabaseClient) {
       return (data as ProjectRow | null) ?? null;
     },
 
+    async createProject(input: {
+      ownerId: string;
+      name: string;
+      slug: string;
+      localPath: string;
+      defaultBranch?: string;
+    }): Promise<ProjectRow> {
+      const { data, error } = await client
+        .from('projects')
+        .insert({
+          owner_id: input.ownerId,
+          name: input.name,
+          slug: input.slug,
+          local_path: input.localPath,
+          default_branch: input.defaultBranch ?? 'main',
+          is_active: true,
+        })
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return data as ProjectRow;
+    },
+
     async getProjectMemories(projectId: string): Promise<ProjectMemoryRow[]> {
       const { data, error } = await client
         .from('project_memories')

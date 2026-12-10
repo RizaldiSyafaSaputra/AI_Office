@@ -97,15 +97,29 @@ export default function OfficeDashboardPage() {
             projects={projects}
             selectedProjectId={selectedProjectId}
             onSelectProject={setSelectedProjectId}
+            onProjectCreated={(created) =>
+              setProjects((prev) =>
+                [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
+              )
+            }
           />
           <PlanApprovalPanel task={activeTask} steps={activeSteps} />
         </section>
 
         <aside className="flex flex-col gap-4 lg:col-span-4">
           <TokenMeterBar
-            inputTokens={tokenStats.inputTokens}
-            outputTokens={tokenStats.outputTokens}
-            cachedTokens={tokenStats.cachedTokens}
+            inputTokens={Math.max(
+              tokenStats.inputTokens,
+              activeTask?.total_input_tokens ?? 0,
+            )}
+            outputTokens={Math.max(
+              tokenStats.outputTokens,
+              activeTask?.total_output_tokens ?? 0,
+            )}
+            cachedTokens={Math.max(
+              tokenStats.cachedTokens,
+              activeTask?.total_cached_tokens ?? 0,
+            )}
           />
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
