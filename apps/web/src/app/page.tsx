@@ -14,8 +14,10 @@ import {
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
+import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel';
 import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
+import { useActiveTask } from '@/hooks/useActiveTask';
 import { useOfficeRealtime } from '@/hooks/useOfficeRealtime';
 
 export default function OfficeDashboardPage() {
@@ -30,6 +32,7 @@ export default function OfficeDashboardPage() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+  const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -95,6 +98,7 @@ export default function OfficeDashboardPage() {
             selectedProjectId={selectedProjectId}
             onSelectProject={setSelectedProjectId}
           />
+          <PlanApprovalPanel task={activeTask} steps={activeSteps} />
         </section>
 
         <aside className="flex flex-col gap-4 lg:col-span-4">

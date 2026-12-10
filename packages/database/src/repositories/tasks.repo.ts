@@ -44,6 +44,29 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
       return (data as TaskRow | null) ?? null;
     },
 
+    async getLatestActiveTask(projectId?: string): Promise<TaskRow | null> {
+      let query = client
+        .from('tasks')
+        .select('*')
+        .in('status', [
+          'PLANNING',
+          'WAITING_APPROVAL',
+          'IN_PROGRESS',
+          'VERIFYING',
+          'REVIEW_READY',
+        ])
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (projectId) {
+        query = query.eq('project_id', projectId);
+      }
+
+      const { data, error } = await query.maybeSingle();
+      if (error) throw error;
+      return (data as TaskRow | null) ?? null;
+    },
+
     async listRecentTasks(projectId: string, limit = 15): Promise<TaskRow[]> {
       const { data, error } = await client
         .from('tasks')
@@ -65,6 +88,37 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
 
       if (error) throw error;
       return (data ?? []) as TaskStepRow[];
+    },
+
+    async clearTaskSteps(taskId: string): Promise<void> {
+      const { error } = await client
+        .from('task_steps')
+        .delete()
+        .eq('task_id', taskId);
+      if (error) throw error;
+    },
+
+    async updateTaskPrompt(taskId: string, prompt: string): Promise<void> {
+      const { error } = await client
+        .from('tasks')
+        .update({ prompt, status: 'PLANNING' })
+        .eq('id', taskId);
+      if (error) throw error;
+    },
+
+    async linkTelegramMessage(
+      taskId: string,
+      telegramChatId: number,
+      telegramMessageId: number,
+    ): Promise<void> {
+      const { error } = await client
+        .from('tasks')
+        .update({
+          telegram_chat_id: telegramChatId,
+          telegram_message_id: telegramMessageId,
+        })
+        .eq('id', taskId);
+      if (error) throw error;
     },
 
     async saveTaskPlanAndSteps(input: {
@@ -102,7 +156,7 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
     async updateTaskStatus(input: {
       taskId: string;
       status: TaskStatus;
-      gitBranch?: string;
+      gitBranch?: string | null;
       resultSummary?: string;
     }): Promise<void> {
       const isTerminal =
@@ -115,7 +169,9 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
         .from('tasks')
         .update({
           status: input.status,
-          ...(input.gitBranch ? { git_branch: input.gitBranch } : {}),
+          ...(input.gitBranch !== undefined
+            ? { git_branch: input.gitBranch }
+            : {}),
           ...(input.resultSummary
             ? { result_summary: input.resultSummary }
             : {}),

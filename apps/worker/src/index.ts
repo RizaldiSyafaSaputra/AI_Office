@@ -3,13 +3,15 @@ import {
   registerWorkerPresence,
 } from '@office/database';
 import { CommandDispatcher } from './application/CommandDispatcher';
+import { NotificationHub } from './application/NotificationHub';
+import { TelegramAdapter } from './channels/telegram/TelegramAdapter';
 import { WebQueueSubscriber } from './channels/web-queue/WebQueueSubscriber';
 import { loadWorkerEnv } from './config/env';
 import { ACTIVE_OFFICE_STAFF } from './config/staff.registry';
 
 async function bootstrap(): Promise<void> {
   console.log('====================================================');
-  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 1)');
+  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 2)');
   console.log('====================================================');
   console.log(
     `Tim Aktif (${ACTIVE_OFFICE_STAFF.length} Agent): ${ACTIVE_OFFICE_STAFF.map((a) => `${a.avatarEmoji} ${a.displayName} (${a.id})`).join(', ')}`,
@@ -18,15 +20,11 @@ async function bootstrap(): Promise<void> {
   const envResult = loadWorkerEnv();
   if (!envResult.ok) {
     console.warn(
-      '\n⚠️  Worker belum terhubung ke Supabase karena file apps/worker/.env belum diisi.',
+      '\n⚠️  Worker belum terhubung ke Supabase karena file apps/worker/.env belum lengkap.',
     );
-    console.warn('Silakan lengkapi kredensial berikut di apps/worker/.env:');
     for (const hint of envResult.missingHints) {
       console.warn(`  - ${hint}`);
     }
-    console.warn(
-      '\nSetelah diisi, jalankan ulang `npm run dev:worker` untuk menyalakan Worker.\n',
-    );
     return;
   }
 
@@ -43,9 +41,46 @@ async function bootstrap(): Promise<void> {
     onlineAt: new Date().toISOString(),
   });
 
-  const dispatcher = new CommandDispatcher(supabaseAdmin);
+  const hub = new NotificationHub(supabaseAdmin);
+  const dispatcher = new CommandDispatcher(supabaseAdmin, hub);
+
   const webSubscriber = new WebQueueSubscriber(supabaseAdmin, dispatcher);
   await webSubscriber.start();
+
+  let telegramAdapter: TelegramAdapter | null = null;
+  const allowedUid = Number(env.TELEGRAM_ALLOWED_USER_ID);
+
+  if (env.TELEGRAM_BOT_TOKEN && Number.isInteger(allowedUid) && allowedUid > 0) {
+    const candidateBot = new TelegramAdapter(
+      supabaseAdmin,
+      dispatcher,
+      {
+        botToken: env.TELEGRAM_BOT_TOKEN.trim().replace(/^bot(?=\d+:)/i, ''),
+        allowedUserId: allowedUid,
+      },
+    );
+
+    try {
+      await candidateBot.start();
+      telegramAdapter = candidateBot;
+      hub.registerNotifier(telegramAdapter);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `❌ [TelegramAdapter] Gagal menyambung ke Telegram (${msg}).`,
+      );
+      console.error(
+        '   -> Cek kembali TELEGRAM_BOT_TOKEN di apps/worker/.env (kemungkinan token sudah di-revoke di @BotFather atau ada karakter terpotong).',
+      );
+      console.error(
+        '   -> Local Worker & Web Command Console TETAP BERJALAN normal!',
+      );
+    }
+  } else {
+    console.log(
+      'ℹ️  Telegram Bot belum diaktifkan (isi TELEGRAM_BOT_TOKEN & TELEGRAM_ALLOWED_USER_ID di apps/worker/.env untuk kontrol via HP). Web Command Console tetap aktif penuh!',
+    );
+  }
 
   console.log(
     `🟢 Worker ONLINE (${env.WORKER_MODE}) — Workspace Root: ${env.WORKSPACE_ROOT_DIR}`,
@@ -55,6 +90,10 @@ async function bootstrap(): Promise<void> {
     console.log('\nMematikan Local Worker dengan aman...');
     stopPresence();
     await webSubscriber.stop();
+    if (telegramAdapter) {
+      await telegramAdapter.stop();
+    }
+    await hub.close();
     process.exit(0);
   };
 

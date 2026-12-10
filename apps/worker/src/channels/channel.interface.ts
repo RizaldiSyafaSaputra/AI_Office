@@ -1,4 +1,5 @@
-import type { CommandChannel, TaskStatus } from '@office/contracts';
+import type { CommandChannel } from '@office/contracts';
+import type { ProjectRow, TaskRow, TaskStepRow } from '@office/database';
 
 export interface ICommandChannel {
   readonly channelName: CommandChannel;
@@ -7,11 +8,11 @@ export interface ICommandChannel {
 }
 
 export interface ChannelNotificationPayload {
-  taskId: string;
-  projectName: string;
-  status: TaskStatus;
+  task: TaskRow;
+  project: ProjectRow;
+  steps?: TaskStepRow[];
   headline: string;
-  detailsMarkdown?: string;
+  extraNotes?: string;
 }
 
 export interface INotifier {
