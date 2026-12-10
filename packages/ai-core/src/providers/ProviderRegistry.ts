@@ -1,8 +1,8 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { AiProvider } from '@office/contracts';
-import type { LanguageModelV1 } from 'ai';
+import type { LanguageModel } from 'ai';
 
-export type ProviderFactoryFn = (modelId: string) => LanguageModelV1;
+export type ProviderFactoryFn = (modelId: string) => LanguageModel;
 
 export interface ProviderRegistryOptions {
   googleApiKey?: string;
@@ -40,7 +40,7 @@ export class ProviderRegistry {
     this.factories.set(provider, factory);
   }
 
-  resolveModel(provider: AiProvider, modelId: string): LanguageModelV1 {
+  resolveModel(provider: AiProvider, modelId: string): LanguageModel {
     const factory = this.factories.get(provider);
     if (!factory) {
       throw new Error(

@@ -1,4 +1,4 @@
-import { tool, type CoreTool } from 'ai';
+import type { Tool } from 'ai';
 import type { z } from 'zod';
 
 export interface OfficeToolDefinition<TParams extends z.ZodTypeAny, TResult> {
@@ -10,17 +10,17 @@ export interface OfficeToolDefinition<TParams extends z.ZodTypeAny, TResult> {
 
 /**
  * Helper reusable untuk membungkus tool AI (Surgical Editor, RepoMap, DeepL, dll)
- * menjadi CoreTool Vercel AI SDK yang tervalidasi penuh oleh Zod.
+ * menjadi Tool Vercel AI SDK v5 yang tervalidasi penuh oleh Zod.
  */
 export function defineOfficeTool<TParams extends z.ZodTypeAny, TResult>(
   definition: OfficeToolDefinition<TParams, TResult>,
-): { name: string; coreTool: CoreTool } {
+): { name: string; coreTool: Tool } {
   return {
     name: definition.name,
-    coreTool: tool({
+    coreTool: {
       description: definition.description,
-      parameters: definition.parameters,
+      inputSchema: definition.parameters,
       execute: definition.execute,
-    }),
+    } as Tool,
   };
 }

@@ -9,6 +9,7 @@ export const ACTIVE_OFFICE_STAFF: AgentProfile[] = DEFAULT_OFFICE_STAFF.map(
   (agent) => ({
     ...agent,
     model: 'gemini-2.5-flash',
+    maxSteps: 6,
   }),
 );
 

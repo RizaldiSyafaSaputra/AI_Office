@@ -3,7 +3,12 @@ import type {
   AgentVisualState,
   OfficeZoneTarget,
 } from '@office/contracts';
-import { generateObject, generateText, type CoreTool } from 'ai';
+import {
+  generateObject,
+  generateText,
+  stepCountIs,
+  type ToolSet,
+} from 'ai';
 import type { z } from 'zod';
 import { TokenBudgetGuard } from '../guards/TokenBudgetGuard';
 import { composeAgentSystemPrompt } from '../prompts/PromptComposer';
@@ -38,7 +43,7 @@ export interface AgentRunContext {
   userPrompt: string;
   projectMemory?: string;
   repoMapSnippet?: string;
-  tools?: Record<string, CoreTool>;
+  tools?: ToolSet;
   budgetGuard?: TokenBudgetGuard;
   hooks?: AgentExecutionHooks;
 }
@@ -56,8 +61,8 @@ function isRateLimitError(err: unknown): boolean {
 
 /**
  * Kelas induk reusable untuk semua karyawan AI (Aria, Rian, Fira, Bima, maupun agent baru).
- * Mendukung text generation, structured Zod object generation, pelacakan token otomatis,
- * dan exponential backoff retry bila kena 429 Rate Limit pada Free Tier.
+ * Menggunakan Vercel AI SDK v5 + @ai-sdk/google v2 dengan dukungan native Gemini thoughtSignature,
+ * pelacakan token otomatis, dan exponential backoff retry bila kena 429 Rate Limit.
  */
 export abstract class BaseAgent {
   constructor(
@@ -97,19 +102,24 @@ export abstract class BaseAgent {
         system,
         prompt: ctx.userPrompt,
         temperature: this.profile.temperature,
-        maxSteps: this.profile.maxSteps,
+        stopWhen: stepCountIs(this.profile.maxSteps),
         tools: ctx.tools,
       }),
     );
 
-    const inputTokens = result.usage?.promptTokens ?? 0;
-    const outputTokens = result.usage?.completionTokens ?? 0;
+    const inputTokens = result.totalUsage?.inputTokens ?? result.usage?.inputTokens ?? 0;
+    const outputTokens = result.totalUsage?.outputTokens ?? result.usage?.outputTokens ?? 0;
+    const cachedTokens =
+      result.totalUsage?.cachedInputTokens ??
+      result.usage?.cachedInputTokens ??
+      0;
 
     await this.recordTelemetry(ctx, {
       actionType: 'GENERATE',
       message: result.text.slice(0, 500),
       inputTokens,
       outputTokens,
+      cachedTokens,
     });
 
     return { text: result.text, inputTokens, outputTokens };
@@ -154,14 +164,16 @@ export abstract class BaseAgent {
       }),
     );
 
-    const inputTokens = result.usage?.promptTokens ?? 0;
-    const outputTokens = result.usage?.completionTokens ?? 0;
+    const inputTokens = result.usage?.inputTokens ?? 0;
+    const outputTokens = result.usage?.outputTokens ?? 0;
+    const cachedTokens = result.usage?.cachedInputTokens ?? 0;
 
     await this.recordTelemetry(ctx, {
       actionType: 'STRUCTURED_PLAN',
       message: JSON.stringify(result.object).slice(0, 500),
       inputTokens,
       outputTokens,
+      cachedTokens,
     });
 
     return {

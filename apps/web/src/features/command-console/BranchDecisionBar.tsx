@@ -6,14 +6,27 @@ import { useOfficeCommand } from '@/hooks/useOfficeCommand';
 export function BranchDecisionBar({ task }: { task: TaskRow }) {
   const { sendCommand, isSending, lastError } = useOfficeCommand();
 
-  if (task.status !== 'REVIEW_READY') return null;
+  const isFailedWithBranch = task.status === 'FAILED' && Boolean(task.git_branch);
+  if (task.status !== 'REVIEW_READY' && !isFailedWithBranch) return null;
 
   return (
-    <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5">
+    <div
+      className={`rounded-xl border p-3.5 ${
+        isFailedWithBranch
+          ? 'border-rose-500/30 bg-rose-950/20'
+          : 'border-emerald-500/30 bg-emerald-950/20'
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold text-emerald-300">
-            🌿 Hasil Eksekusi Siap Direview
+          <p
+            className={`text-xs font-semibold ${
+              isFailedWithBranch ? 'text-rose-300' : 'text-emerald-300'
+            }`}
+          >
+            {isFailedWithBranch
+              ? '⚠️ Eksekusi Terhenti — Branch AI Siap Di-Rollback'
+              : '🌿 Hasil Eksekusi Siap Direview'}
           </p>
           {task.git_branch ? (
             <p className="mt-0.5 text-xs text-slate-300">
@@ -26,20 +39,22 @@ export function BranchDecisionBar({ task }: { task: TaskRow }) {
         </div>
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={isSending}
-            onClick={() =>
-              void sendCommand({
-                projectId: task.project_id,
-                taskId: task.id,
-                commandType: 'MERGE_BRANCH',
-              })
-            }
-            className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-          >
-            🔀 Merge ke Branch Utama
-          </button>
+          {!isFailedWithBranch ? (
+            <button
+              type="button"
+              disabled={isSending}
+              onClick={() =>
+                void sendCommand({
+                  projectId: task.project_id,
+                  taskId: task.id,
+                  commandType: 'MERGE_BRANCH',
+                })
+              }
+              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              🔀 Merge ke Branch Utama
+            </button>
+          ) : null}
           <button
             type="button"
             disabled={isSending}

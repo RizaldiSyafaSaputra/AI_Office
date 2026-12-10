@@ -11,7 +11,7 @@ import { ACTIVE_OFFICE_STAFF } from './config/staff.registry';
 
 async function bootstrap(): Promise<void> {
   console.log('====================================================');
-  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 3A)');
+  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 3B)');
   console.log('====================================================');
   console.log(
     `Tim Aktif (${ACTIVE_OFFICE_STAFF.length} Agent): ${ACTIVE_OFFICE_STAFF.map((a) => `${a.avatarEmoji} ${a.displayName} (${a.id})`).join(', ')}`,

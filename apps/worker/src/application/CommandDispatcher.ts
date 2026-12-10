@@ -25,6 +25,8 @@ import {
   RepoMapBuilder,
 } from '@office/workspace-tools';
 import { AriaManagerAgent } from '../agents/manager.agent';
+import { createSpecialistAgent } from '../agents/specialist.registry';
+import { buildWorkspaceToolsForAgent } from '../tools/workspaceTools.factory';
 import { NotificationHub } from './NotificationHub';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +45,7 @@ export class CommandDispatcher {
   private readonly tasksRepo;
   private readonly projectsRepo;
   private readonly logsRepo;
+  private readonly providerRegistry: ProviderRegistry | null;
   private readonly managerAgent: AriaManagerAgent | null;
   private readonly maxTokensPerTask: number;
 
@@ -60,9 +63,10 @@ export class CommandDispatcher {
 
     const apiKey = options.googleApiKey?.trim() ?? '';
     if (apiKey.length > 15 && apiKey !== 'AIzaSy...') {
-      const registry = new ProviderRegistry({ googleApiKey: apiKey });
-      this.managerAgent = new AriaManagerAgent(registry);
+      this.providerRegistry = new ProviderRegistry({ googleApiKey: apiKey });
+      this.managerAgent = new AriaManagerAgent(this.providerRegistry);
     } else {
+      this.providerRegistry = null;
       this.managerAgent = null;
     }
   }
@@ -371,7 +375,16 @@ export class CommandDispatcher {
     }
     await sleep(1200);
 
-    // 2. Eksekusi Bertahap Tiap Spesialis (Dry-Run Safe Pipeline di Phase 2; LLM Execution di Phase 3)
+    // 2. Eksekusi Bertahap Tiap Spesialis (Phase 3B: Surgical File Editing Nyata di Safety Branch)
+    const folderExists = await this.directoryExists(project.local_path);
+    const memories = await this.projectsRepo.getProjectMemories(project.id);
+    const projectMemoryText = memories
+      .map((m) => `## ${m.memory_key}\n${m.content}`)
+      .join('\n\n');
+
+    const budgetGuard = new TokenBudgetGuard(this.maxTokensPerTask);
+    const handoverNotes: string[] = [];
+
     for (const step of steps) {
       await this.tasksRepo.updateStepStatus({
         stepId: step.id,
@@ -386,25 +399,114 @@ export class CommandDispatcher {
         bubbleText: step.title,
       });
 
-      await this.logsRepo.appendActivityLog({
-        taskId: task.id,
-        agentId: step.assigned_agent,
-        model: 'phase2-runner',
-        actionType: 'STEP_EXEC',
-        message: `[Phase 2 Safe Pipeline] Menyiapkan langkah #${step.step_order}: ${step.title}`,
-      });
+      if (this.providerRegistry && folderExists) {
+        try {
+          const specialist = createSpecialistAgent(
+            step.assigned_agent,
+            this.providerRegistry,
+          );
 
-      await sleep(900);
+          const tools = buildWorkspaceToolsForAgent(step.assigned_agent, {
+            projectRootPath: project.local_path,
+            onToolActivity: (bubbleText) =>
+              this.hub.emitAgentVisualState({
+                taskId: task.id,
+                agentId: step.assigned_agent,
+                state: 'WORKING',
+                targetZone:
+                  bubbleText.includes('Menjalankan') ? 'server_rack' : 'desk',
+                bubbleText,
+              }),
+          });
 
-      await this.tasksRepo.updateStepStatus({
-        stepId: step.id,
-        status: 'DONE',
-        outputNotes:
-          'Alur eksekusi & Git sandbox terverifikasi (siap disambungkan ke eksekutor Gemini pada Phase 3).',
-      });
+          const stepPrompt = [
+            `Project: ${project.name}`,
+            `Instruksi Utama Boss: ${task.prompt}`,
+            `Sub-Task Anda (#${step.step_order}): ${step.title}`,
+            step.target_files.length > 0
+              ? `File Target Utama: ${step.target_files.join(', ')}`
+              : 'File Target: Gunakan get_repo_map jika perlu memilih file relevan.',
+            handoverNotes.length > 0
+              ? `Catatan dari Spesialis Sebelumnya:\n${handoverNotes.join('\n')}`
+              : '',
+            'Laksanakan sub-task ini secara langsung, hemat token, dan laporkan ringkasannya.',
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+
+          const runRes = await specialist.run({
+            userPrompt: stepPrompt,
+            projectMemory: projectMemoryText || undefined,
+            tools,
+            budgetGuard,
+            hooks: {
+              onVisualStateChange: (ev) =>
+                this.hub.emitAgentVisualState({ taskId: task.id, ...ev }),
+              onTokenUsage: async (u) => {
+                await this.tasksRepo.addTaskTokenUsage({
+                  taskId: task.id,
+                  inputTokens: u.inputTokens,
+                  outputTokens: u.outputTokens,
+                  cachedTokens: u.cachedTokens,
+                });
+                await this.hub.emitTokenUpdated({
+                  taskId: task.id,
+                  agentId: u.agentId,
+                  inputTokens: u.inputTokens,
+                  outputTokens: u.outputTokens,
+                  cachedTokens: u.cachedTokens,
+                });
+              },
+              onActivityLog: (log) =>
+                this.logsRepo.appendActivityLog({
+                  taskId: task.id,
+                  ...log,
+                }),
+            },
+          });
+
+          const conciseNote = runRes.text.trim().slice(0, 600);
+          handoverNotes.push(
+            `- [#${step.step_order} @${step.assigned_agent}]: ${conciseNote}`,
+          );
+
+          await this.tasksRepo.updateStepStatus({
+            stepId: step.id,
+            status: 'DONE',
+            outputNotes: conciseNote,
+          });
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          await this.tasksRepo.updateStepStatus({
+            stepId: step.id,
+            status: 'FAILED',
+            outputNotes: errMsg,
+          });
+          await this.tasksRepo.updateTaskStatus({
+            taskId: task.id,
+            status: 'FAILED',
+            resultSummary: `Gagal pada langkah #${step.step_order} (@${step.assigned_agent}): ${errMsg}`,
+          });
+          throw err;
+        }
+      } else {
+        await this.logsRepo.appendActivityLog({
+          taskId: task.id,
+          agentId: step.assigned_agent,
+          model: 'dry-run-runner',
+          actionType: 'STEP_EXEC',
+          message: `[Dry-Run] Langkah #${step.step_order}: ${step.title}`,
+        });
+        await sleep(700);
+        await this.tasksRepo.updateStepStatus({
+          stepId: step.id,
+          status: 'DONE',
+          outputNotes: 'Dry-run selesai (API Key Gemini atau folder lokal tidak aktif).',
+        });
+      }
     }
 
-    // 3. Verifikasi di Server Rack
+    // 3. Auto-Commit di Safety Branch & Verifikasi Diff di Server Rack
     await this.tasksRepo.updateTaskStatus({
       taskId: task.id,
       status: 'VERIFYING',
@@ -415,9 +517,15 @@ export class CommandDispatcher {
       agentId: 'backend',
       state: 'WORKING',
       targetZone: 'server_rack',
-      bubbleText: 'Memeriksa status Git diff & build...',
+      bubbleText: 'Menyimpan commit di safety branch & memeriksa diff...',
     });
-    await sleep(700);
+
+    let committed = false;
+    if (branchName && folderExists) {
+      committed = await git.commitAllTaskChanges(
+        `feat(ai-office): ${task.prompt.slice(0, 60)}`,
+      );
+    }
 
     const diffSummary = branchName
       ? await git.getDiffStatSummary(project.default_branch)
@@ -425,10 +533,13 @@ export class CommandDispatcher {
 
     const summaryText = [
       branchName
-        ? `Safety branch aktif: \`${branchName}\``
+        ? `Safety branch aktif: \`${branchName}\` (${committed ? 'Perubahan di-commit otomatis' : 'Tidak ada file baru di-commit'})`
         : 'Berjalan tanpa Git branch.',
-      `Ringkasan Diff: ${diffSummary}`,
-    ].join('\n');
+      `Ringkasan Diff:\n${diffSummary}`,
+      handoverNotes.length > 0 ? `\nCatatan Tim:\n${handoverNotes.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     await this.tasksRepo.updateTaskStatus({
       taskId: task.id,
