@@ -1,0 +1,26 @@
+{
+  "name": "ai-pixel-office",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-Agent 2D Pixel Art Virtual Software House (Omni-Channel Web + Telegram)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "npm run dev --workspace=@office/web",
+    "dev:worker": "npm run dev --workspace=@office/worker",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

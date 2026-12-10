@@ -1,0 +1,150 @@
+import type {
+  CommandChannel,
+  PlannedStepItem,
+  StepStatus,
+  TaskStatus,
+} from '@office/contracts';
+import type { OfficeSupabaseClient } from '../clients/browser.client';
+import type { TaskRow, TaskStepRow } from '../database.types';
+
+export function createTasksRepository(client: OfficeSupabaseClient) {
+  return {
+    async createTask(input: {
+      projectId: string;
+      originChannel: CommandChannel;
+      prompt: string;
+      telegramChatId?: number | null;
+      telegramMessageId?: number | null;
+    }): Promise<TaskRow> {
+      const { data, error } = await client
+        .from('tasks')
+        .insert({
+          project_id: input.projectId,
+          origin_channel: input.originChannel,
+          prompt: input.prompt,
+          telegram_chat_id: input.telegramChatId ?? null,
+          telegram_message_id: input.telegramMessageId ?? null,
+          status: 'PLANNING',
+        })
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return data as TaskRow;
+    },
+
+    async getTaskById(taskId: string): Promise<TaskRow | null> {
+      const { data, error } = await client
+        .from('tasks')
+        .select('*')
+        .eq('id', taskId)
+        .maybeSingle();
+
+      if (error) throw error;
+      return (data as TaskRow | null) ?? null;
+    },
+
+    async listRecentTasks(projectId: string, limit = 15): Promise<TaskRow[]> {
+      const { data, error } = await client
+        .from('tasks')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (error) throw error;
+      return (data ?? []) as TaskRow[];
+    },
+
+    async listTaskSteps(taskId: string): Promise<TaskStepRow[]> {
+      const { data, error } = await client
+        .from('task_steps')
+        .select('*')
+        .eq('task_id', taskId)
+        .order('step_order', { ascending: true });
+
+      if (error) throw error;
+      return (data ?? []) as TaskStepRow[];
+    },
+
+    async saveTaskPlanAndSteps(input: {
+      taskId: string;
+      planMarkdown: string;
+      steps: PlannedStepItem[];
+    }): Promise<void> {
+      const { error: taskError } = await client
+        .from('tasks')
+        .update({
+          plan_markdown: input.planMarkdown,
+          status: 'WAITING_APPROVAL',
+        })
+        .eq('id', input.taskId);
+
+      if (taskError) throw taskError;
+
+      if (input.steps.length > 0) {
+        const rows = input.steps.map((s) => ({
+          task_id: input.taskId,
+          step_order: s.stepOrder,
+          assigned_agent: s.assignedAgent,
+          title: s.title,
+          target_files: s.targetFiles,
+          status: 'PENDING' as const,
+        }));
+
+        const { error: stepsError } = await client
+          .from('task_steps')
+          .insert(rows);
+        if (stepsError) throw stepsError;
+      }
+    },
+
+    async updateTaskStatus(input: {
+      taskId: string;
+      status: TaskStatus;
+      gitBranch?: string;
+      resultSummary?: string;
+    }): Promise<void> {
+      const isTerminal =
+        input.status === 'MERGED' ||
+        input.status === 'ROLLED_BACK' ||
+        input.status === 'CANCELLED' ||
+        input.status === 'FAILED';
+
+      const { error } = await client
+        .from('tasks')
+        .update({
+          status: input.status,
+          ...(input.gitBranch ? { git_branch: input.gitBranch } : {}),
+          ...(input.resultSummary
+            ? { result_summary: input.resultSummary }
+            : {}),
+          ...(isTerminal ? { completed_at: new Date().toISOString() } : {}),
+        })
+        .eq('id', input.taskId);
+
+      if (error) throw error;
+    },
+
+    async updateStepStatus(input: {
+      stepId: number;
+      status: StepStatus;
+      outputNotes?: string;
+    }): Promise<void> {
+      const now = new Date().toISOString();
+      const { error } = await client
+        .from('task_steps')
+        .update({
+          status: input.status,
+          ...(input.outputNotes ? { output_notes: input.outputNotes } : {}),
+          ...(input.status === 'RUNNING' ? { started_at: now } : {}),
+          ...(input.status === 'DONE' || input.status === 'FAILED'
+            ? { finished_at: now }
+            : {}),
+        })
+        .eq('id', input.stepId);
+
+      if (error) throw error;
+    },
+  };
+}

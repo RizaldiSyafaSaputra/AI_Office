@@ -1,0 +1,155 @@
+'use client';
+
+import { DEFAULT_OFFICE_STAFF } from '@office/contracts';
+import {
+  createOfficeBrowserClient,
+  createProjectsRepository,
+  type ProjectRow,
+} from '@office/database';
+import {
+  AgentAvatarBadge,
+  formatShortTime,
+  TokenMeterBar,
+} from '@office/ui';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { CommandInputBar } from '@/features/command-console/CommandInputBar';
+import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
+import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
+import { useOfficeRealtime } from '@/hooks/useOfficeRealtime';
+
+export default function OfficeDashboardPage() {
+  const {
+    supabaseConfigured,
+    isWorkerOnline,
+    agentStates,
+    tokenStats,
+    recentEvents,
+  } = useOfficeRealtime();
+
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+
+    const client = createOfficeBrowserClient();
+    client.auth.getUser().then(({ data }) => {
+      setOwnerEmail(data.user?.email ?? null);
+    });
+
+    const repo = createProjectsRepository(client);
+
+    repo
+      .listActiveProjects()
+      .then((rows) => {
+        setProjects(rows);
+        if (rows[0]) {
+          setSelectedProjectId(rows[0].id);
+        }
+      })
+      .catch(() => {
+        // Akan kosong jika belum login atau migrasi SQL belum dijalankan
+      });
+  }, [supabaseConfigured]);
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-7xl flex-col gap-5 p-4 md:p-6">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-5 py-3.5">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight text-white">
+            🕹️ AI Pixel Office
+          </h1>
+          <p className="text-xs text-slate-400">
+            Multi-Agent Virtual Software House • Gemini-First Modular Stack
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <WorkerStatusBadge
+            supabaseConfigured={supabaseConfigured}
+            isWorkerOnline={isWorkerOnline}
+          />
+          {ownerEmail ? (
+            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs text-sky-300">
+              👤 {ownerEmail}
+            </span>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-full bg-sky-600 px-3.5 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+            >
+              🔐 Login Owner
+            </Link>
+          )}
+        </div>
+      </header>
+
+      {/* Main Grid: Stage + Command Console (Kiri) & Roster + Telemetry (Kanan) */}
+      <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="flex flex-col gap-4 lg:col-span-8">
+          <OfficeStagePreview agentStates={agentStates} />
+          <CommandInputBar
+            projects={projects}
+            selectedProjectId={selectedProjectId}
+            onSelectProject={setSelectedProjectId}
+          />
+        </section>
+
+        <aside className="flex flex-col gap-4 lg:col-span-4">
+          <TokenMeterBar
+            inputTokens={tokenStats.inputTokens}
+            outputTokens={tokenStats.outputTokens}
+            cachedTokens={tokenStats.cachedTokens}
+          />
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              👥 Tim Karyawan AI (4 Staff)
+            </h3>
+            <div className="space-y-2.5">
+              {DEFAULT_OFFICE_STAFF.map((agent) => {
+                const st = agentStates[agent.id];
+                return (
+                  <AgentAvatarBadge
+                    key={agent.id}
+                    agent={agent}
+                    state={st?.state ?? 'IDLE'}
+                    bubbleText={st?.bubbleText}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              📡 Live Event Stream
+            </h3>
+            {recentEvents.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                Belum ada aktivitas real-time. Nyalakan Local Worker &amp; kirim
+                tugas dari Web atau Telegram.
+              </p>
+            ) : (
+              <ul className="space-y-1.5 font-mono text-[11px] text-slate-300">
+                {recentEvents.slice(0, 8).map((ev, idx) => (
+                  <li
+                    key={`${ev.timestamp}-${idx}`}
+                    className="rounded bg-slate-950/70 px-2 py-1"
+                  >
+                    <span className="text-slate-500">
+                      [{formatShortTime(ev.timestamp)}]
+                    </span>{' '}
+                    {ev.type}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}
