@@ -1,0 +1,64 @@
+import type {
+  AgentVisualState,
+  OfficeZoneTarget,
+  TaskStatus,
+} from '@office/contracts';
+
+export type GameBusEventMap = {
+  AGENT_STATE_SYNC: {
+    agentId: string;
+    state: AgentVisualState;
+    zone: OfficeZoneTarget;
+    bubbleText?: string;
+  };
+  SERVER_STATUS_SYNC: {
+    status: TaskStatus | 'IDLE';
+  };
+  AGENT_CLICKED: {
+    agentId: string;
+  };
+  SCENE_READY: {
+    cols: number;
+    rows: number;
+  };
+};
+
+type Listener<T> = (payload: T) => void;
+
+/**
+ * Event Bus ringan penghubung React <-> Phaser 3 agar engine game 100% terpisah dari React tree.
+ */
+class OfficeGameEventBus {
+  private readonly listeners = new Map<
+    keyof GameBusEventMap,
+    Set<Listener<unknown>>
+  >();
+
+  on<K extends keyof GameBusEventMap>(
+    event: K,
+    cb: Listener<GameBusEventMap[K]>,
+  ): () => void {
+    let bucket = this.listeners.get(event);
+    if (!bucket) {
+      bucket = new Set();
+      this.listeners.set(event, bucket);
+    }
+    bucket.add(cb as Listener<unknown>);
+    return () => {
+      bucket?.delete(cb as Listener<unknown>);
+    };
+  }
+
+  emit<K extends keyof GameBusEventMap>(
+    event: K,
+    payload: GameBusEventMap[K],
+  ): void {
+    const bucket = this.listeners.get(event);
+    if (!bucket) return;
+    for (const cb of bucket) {
+      cb(payload);
+    }
+  }
+}
+
+export const gameEventBus = new OfficeGameEventBus();

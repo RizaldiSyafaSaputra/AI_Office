@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
 import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel';
+import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
 import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
 import { useActiveTask } from '@/hooks/useActiveTask';
@@ -32,6 +33,7 @@ export default function OfficeDashboardPage() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
 
   useEffect(() => {
@@ -92,7 +94,37 @@ export default function OfficeDashboardPage() {
       {/* Main Grid: Stage + Command Console (Kiri) & Roster + Telemetry (Kanan) */}
       <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="flex flex-col gap-4 lg:col-span-8">
-          <OfficeStagePreview agentStates={agentStates} />
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('pixel')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                viewMode === 'pixel'
+                  ? 'bg-sky-600 text-white'
+                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              🕹️ 2D Pixel Office
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                viewMode === 'grid'
+                  ? 'bg-sky-600 text-white'
+                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              📋 Zone Grid
+            </button>
+          </div>
+
+          {viewMode === 'pixel' ? (
+            <OfficeCanvasLoader />
+          ) : (
+            <OfficeStagePreview agentStates={agentStates} />
+          )}
+
           <CommandInputBar
             projects={projects}
             selectedProjectId={selectedProjectId}
