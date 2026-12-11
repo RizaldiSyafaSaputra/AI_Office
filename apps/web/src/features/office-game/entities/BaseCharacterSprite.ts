@@ -57,31 +57,35 @@ export class BaseCharacterSprite {
     this.sprite = scene.add.image(0, -4, texKey).setOrigin(0.5, 0.5);
 
     const nameTag = scene.add
-      .text(0, 14, profile.displayName, {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#f8fafc',
-        backgroundColor: '#020617dd',
-        padding: { x: 4, y: 1 },
+      .text(0, 15, profile.displayName, {
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#020617f2',
+        padding: { x: 5, y: 2 },
       })
-      .setOrigin(0.5, 0.5);
+      .setOrigin(0.5, 0.5)
+      .setResolution(2);
 
     this.statusDot = scene.add.circle(
-      nameTag.width / 2 + 4,
-      14,
-      3,
+      nameTag.width / 2 + 5,
+      15,
+      3.5,
       STATE_DOT_COLOR.IDLE,
     );
 
     this.bubbleTextObj = scene.add
       .text(0, -28, '', {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#e0f2fe',
-        backgroundColor: '#0f172aee',
-        padding: { x: 5, y: 3 },
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#f0f9ff',
+        backgroundColor: '#0f172af5',
+        padding: { x: 6, y: 3 },
       })
       .setOrigin(0.5, 1)
+      .setResolution(2)
       .setVisible(false);
 
     this.container = scene.add

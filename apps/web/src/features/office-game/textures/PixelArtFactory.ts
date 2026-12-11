@@ -243,8 +243,14 @@ export function ensureCharacterPixelTexture(
 
   makeTex(scene, texKey, (g) => {
     // Bayangan di lantai
-    g.fillStyle(0x000000, 0.35);
-    g.fillEllipse(16, 29, 16, 5);
+    g.fillStyle(0x000000, 0.45);
+    g.fillEllipse(16, 29, 18, 6);
+
+    // 1px Dark Outline siluet agar karakter menonjol tajam di atas lantai
+    g.fillStyle(0x020617);
+    g.fillRect(8, 2, 16, 13);
+    g.fillRect(6, 14, 20, 11);
+    g.fillRect(10, 24, 12, 6);
 
     // Kaki & sepatu
     g.fillStyle(0x1e293b);
@@ -253,17 +259,16 @@ export function ensureCharacterPixelTexture(
 
     // Baju / Jaket sesuai warna aksen role
     g.fillStyle(shirtColor);
-    g.fillRect(9, 15, 14, 10);
-    // Lengan
+    g.fillRect(9, 15, 14, 9);
     g.fillRect(7, 16, 3, 7);
     g.fillRect(22, 16, 3, 7);
     // Kerah putih kecil
-    g.fillStyle(0xf8fafc);
+    g.fillStyle(0xffffff);
     g.fillRect(14, 15, 4, 2);
 
-    // Kepala (kulit)
-    g.fillStyle(0xfde68a);
-    g.fillRect(10, 5, 12, 10);
+    // Kepala (kulit cerah)
+    g.fillStyle(0xfef08a);
+    g.fillRect(10, 5, 12, 9);
 
     // Rambut
     g.fillStyle(hairColor);
@@ -271,8 +276,8 @@ export function ensureCharacterPixelTexture(
     g.fillRect(9, 5, 2, 5);
     g.fillRect(21, 5, 2, 5);
 
-    // Mata pixel
-    g.fillStyle(0x0f172a);
+    // Mata pixel tegas
+    g.fillStyle(0x020617);
     g.fillRect(12, 9, 2, 2);
     g.fillRect(18, 9, 2, 2);
   });

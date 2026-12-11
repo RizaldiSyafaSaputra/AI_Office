@@ -215,17 +215,20 @@ export class OfficeScene extends Phaser.Scene {
 
   private renderRoomLabels(): void {
     for (const label of OFFICE_ROOM_LABELS) {
-      const x = label.col * TILE_SIZE + 4;
-      const y = label.row * TILE_SIZE + 2;
+      const x = label.col * TILE_SIZE;
+      const y = label.row * TILE_SIZE + TILE_SIZE / 2;
 
       this.add
         .text(x, y, label.title, {
-          fontFamily: 'monospace',
-          fontSize: '9px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
           color: label.accent,
-          backgroundColor: '#020617cc',
-          padding: { x: 4, y: 2 },
+          backgroundColor: '#020617ee',
+          padding: { x: 6, y: 2 },
         })
+        .setOrigin(0.5, 0.5)
+        .setResolution(2)
         .setDepth(25);
     }
   }

@@ -142,12 +142,12 @@ export const OFFICE_FURNITURE: readonly FurniturePlacement[] = [
 ];
 
 export const OFFICE_ROOM_LABELS: readonly RoomLabelSpec[] = [
-  { title: 'LOUNGE', col: 1, row: 1, accent: '#f59e0b' },
-  { title: 'MEETING ROOM', col: 9, row: 1, accent: '#38bdf8' },
-  { title: 'MANAGER (ARIA)', col: 17, row: 1, accent: '#fbbf24' },
-  { title: 'FRONTEND (FIRA)', col: 1, row: 10, accent: '#ec4899' },
-  { title: 'BACKEND (BIMA)', col: 9, row: 10, accent: '#10b981' },
-  { title: 'RESEARCH & SERVER', col: 16, row: 10, accent: '#818cf8' },
+  { title: '☕ LOUNGE', col: 4.5, row: 0, accent: '#fbbf24' },
+  { title: '📋 MEETING ROOM', col: 12.5, row: 0, accent: '#38bdf8' },
+  { title: '👔 MANAGER (ARIA)', col: 20, row: 0, accent: '#fcd34d' },
+  { title: '🎨 FRONTEND (FIRA)', col: 4.5, row: 9, accent: '#f472b6' },
+  { title: '⚙️ BACKEND (BIMA)', col: 12, row: 9, accent: '#34d399' },
+  { title: '📚 RESEARCH & SERVER', col: 19.5, row: 9, accent: '#a5b4fc' },
 ];
 
 /**
