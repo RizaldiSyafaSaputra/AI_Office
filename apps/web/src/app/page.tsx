@@ -15,8 +15,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
 import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel';
+import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
 import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
+import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
 import { useActiveTask } from '@/hooks/useActiveTask';
 import { useOfficeRealtime } from '@/hooks/useOfficeRealtime';
@@ -34,7 +36,18 @@ export default function OfficeDashboardPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
+  const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
+
+  useEffect(() => {
+    return gameEventBus.on('AGENT_CLICKED', ({ agentId }) => {
+      setInspectedAgentId(agentId);
+    });
+  }, []);
+
+  const inspectedAgent = inspectedAgentId
+    ? (DEFAULT_OFFICE_STAFF.find((a) => a.id === inspectedAgentId) ?? null)
+    : null;
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -120,7 +133,10 @@ export default function OfficeDashboardPage() {
           </div>
 
           {viewMode === 'pixel' ? (
-            <OfficeCanvasLoader agentStates={agentStates} />
+            <OfficeCanvasLoader
+              agentStates={agentStates}
+              activeTaskStatus={activeTask?.status ?? 'IDLE'}
+            />
           ) : (
             <OfficeStagePreview agentStates={agentStates} />
           )}
@@ -162,12 +178,18 @@ export default function OfficeDashboardPage() {
               {DEFAULT_OFFICE_STAFF.map((agent) => {
                 const st = agentStates[agent.id];
                 return (
-                  <AgentAvatarBadge
+                  <button
                     key={agent.id}
-                    agent={agent}
-                    state={st?.state ?? 'IDLE'}
-                    bubbleText={st?.bubbleText}
-                  />
+                    type="button"
+                    onClick={() => setInspectedAgentId(agent.id)}
+                    className="block w-full text-left transition hover:scale-[1.01]"
+                  >
+                    <AgentAvatarBadge
+                      agent={agent}
+                      state={st?.state ?? 'IDLE'}
+                      bubbleText={st?.bubbleText}
+                    />
+                  </button>
                 );
               })}
             </div>
@@ -200,6 +222,14 @@ export default function OfficeDashboardPage() {
           </div>
         </aside>
       </div>
+      {inspectedAgent ? (
+        <AgentInspectorDrawer
+          agent={inspectedAgent}
+          runtimeState={agentStates[inspectedAgent.id]}
+          activeTaskId={activeTask?.id ?? null}
+          onClose={() => setInspectedAgentId(null)}
+        />
+      ) : null}
     </main>
   );
 }

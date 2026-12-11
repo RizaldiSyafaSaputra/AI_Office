@@ -23,7 +23,8 @@ export class OfficeScene extends Phaser.Scene {
   private ledPhase = 0;
   private pathfinder!: PathfinderSystem;
   private characters = new Map<string, BaseCharacterSprite>();
-  private unsubBus: (() => void) | null = null;
+  private unsubAgentBus: (() => void) | null = null;
+  private unsubServerBus: (() => void) | null = null;
   private isDestroyed = false;
 
   constructor() {
@@ -44,8 +45,10 @@ export class OfficeScene extends Phaser.Scene {
 
     const cleanup = () => {
       this.isDestroyed = true;
-      this.unsubBus?.();
-      this.unsubBus = null;
+      this.unsubAgentBus?.();
+      this.unsubAgentBus = null;
+      this.unsubServerBus?.();
+      this.unsubServerBus = null;
       this.characters.clear();
     };
 
@@ -77,7 +80,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private bindRealtimeBridge(): void {
-    this.unsubBus = gameEventBus.on('AGENT_STATE_SYNC', (payload) => {
+    this.unsubAgentBus = gameEventBus.on('AGENT_STATE_SYNC', (payload) => {
       if (this.isDestroyed || !this.sys?.isActive()) return;
       const char = this.characters.get(payload.agentId);
       if (!char) return;
@@ -96,6 +99,24 @@ export class OfficeScene extends Phaser.Scene {
           if (this.isDestroyed || !this.sys?.isActive()) return;
           char.walkAlongPath(path, payload.state, payload.bubbleText);
         });
+    });
+
+    this.unsubServerBus = gameEventBus.on('SERVER_STATUS_SYNC', ({ status }) => {
+      if (this.isDestroyed || !this.sys?.isActive()) return;
+      const color =
+        status === 'FAILED'
+          ? 0xf43f5e
+          : status === 'MERGED' || status === 'REVIEW_READY'
+            ? 0x10b981
+            : status === 'VERIFYING' || status === 'IN_PROGRESS'
+              ? 0xf59e0b
+              : 0x38bdf8;
+
+      for (const led of this.serverLeds) {
+        if (led.active) {
+          led.setFillStyle(color);
+        }
+      }
     });
   }
 

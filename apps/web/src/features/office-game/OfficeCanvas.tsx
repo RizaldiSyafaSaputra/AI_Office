@@ -1,5 +1,6 @@
 'use client';
 
+import type { TaskStatus } from '@office/contracts';
 import * as Phaser from 'phaser';
 import { useEffect, useRef, useState } from 'react';
 import type { LiveAgentRuntimeState } from '@/hooks/useOfficeRealtime';
@@ -9,9 +10,13 @@ import { OfficeScene } from './scenes/OfficeScene';
 
 export interface OfficeCanvasProps {
   agentStates: Record<string, LiveAgentRuntimeState>;
+  activeTaskStatus?: TaskStatus | 'IDLE';
 }
 
-export default function OfficeCanvas({ agentStates }: OfficeCanvasProps) {
+export default function OfficeCanvas({
+  agentStates,
+  activeTaskStatus = 'IDLE',
+}: OfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const demoTimersRef = useRef<number[]>([]);
   const [sceneReady, setSceneReady] = useState(false);
@@ -34,6 +39,10 @@ export default function OfficeCanvas({ agentStates }: OfficeCanvasProps) {
       backgroundColor: '#020617',
       pixelArt: true,
       antialias: false,
+      audio: {
+        noAudio: true,
+        disableWebAudio: true,
+      },
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -61,6 +70,12 @@ export default function OfficeCanvas({ agentStates }: OfficeCanvasProps) {
       });
     }
   }, [sceneReady, agentStates]);
+
+  // Sinkronkan warna lampu LED Server Rack terhadap status tiket aktif
+  useEffect(() => {
+    if (!sceneReady) return;
+    gameEventBus.emit('SERVER_STATUS_SYNC', { status: activeTaskStatus });
+  }, [sceneReady, activeTaskStatus]);
 
   function runZeroTokenDemo() {
     if (!sceneReady || demoRunning) return;
