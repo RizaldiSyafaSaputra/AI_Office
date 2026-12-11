@@ -120,7 +120,7 @@ export default function OfficeDashboardPage() {
           </div>
 
           {viewMode === 'pixel' ? (
-            <OfficeCanvasLoader />
+            <OfficeCanvasLoader agentStates={agentStates} />
           ) : (
             <OfficeStagePreview agentStates={agentStates} />
           )}

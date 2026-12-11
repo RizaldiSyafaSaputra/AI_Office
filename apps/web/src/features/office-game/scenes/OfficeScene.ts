@@ -1,6 +1,8 @@
+import { DEFAULT_OFFICE_STAFF } from '@office/contracts';
 import * as Phaser from 'phaser';
 import { gameEventBus } from '../bridge/GameEventBus';
 import {
+  AGENT_ZONE_TILES,
   buildOfficeFloorGrid,
   MAP_COLS,
   MAP_ROWS,
@@ -8,16 +10,21 @@ import {
   OFFICE_ROOM_LABELS,
   TILE_SIZE,
 } from '../config/officeMap.config';
+import { BaseCharacterSprite } from '../entities/BaseCharacterSprite';
+import { PathfinderSystem } from '../systems/PathfinderSystem';
 import { generateOfficePixelTextures } from '../textures/PixelArtFactory';
 
 /**
- * Scene utama Kantor 2D Pixel Art (Phaser 3).
- * Phase 4A: Merender seluruh peta 24x15 ruangan, furnitur pixel art, label zona,
- * serta animasi lampu LED berkedip pada Server Rack.
+ * Scene utama Kantor 2D Pixel Art (Phaser 3 — Phase 4B).
+ * Merender peta 24x15, furnitur, 4+ karakter pixel art reusable, dan A* Pathfinding EasyStar.js.
  */
 export class OfficeScene extends Phaser.Scene {
   private serverLeds: Phaser.GameObjects.Rectangle[] = [];
   private ledPhase = 0;
+  private pathfinder!: PathfinderSystem;
+  private characters = new Map<string, BaseCharacterSprite>();
+  private unsubBus: (() => void) | null = null;
+  private isDestroyed = false;
 
   constructor() {
     super({ key: 'OfficeScene' });
@@ -30,9 +37,65 @@ export class OfficeScene extends Phaser.Scene {
     this.renderRoomLabels();
     this.setupServerRackLeds();
 
+    this.isDestroyed = false;
+    this.pathfinder = new PathfinderSystem();
+    this.spawnOfficeStaff();
+    this.bindRealtimeBridge();
+
+    const cleanup = () => {
+      this.isDestroyed = true;
+      this.unsubBus?.();
+      this.unsubBus = null;
+      this.characters.clear();
+    };
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
+
     gameEventBus.emit('SCENE_READY', {
       cols: MAP_COLS,
       rows: MAP_ROWS,
+    });
+  }
+
+  private spawnOfficeStaff(): void {
+    for (const profile of DEFAULT_OFFICE_STAFF) {
+      const zoneTiles = AGENT_ZONE_TILES[profile.id] ?? {
+        lounge: { col: 3, row: 4 },
+        meeting: { col: 12, row: 4 },
+        desk: { col: 10, row: 12 },
+        server_rack: { col: 20, row: 12 },
+      };
+
+      const charSprite = new BaseCharacterSprite(
+        this,
+        profile,
+        zoneTiles.lounge,
+      );
+      this.characters.set(profile.id, charSprite);
+    }
+  }
+
+  private bindRealtimeBridge(): void {
+    this.unsubBus = gameEventBus.on('AGENT_STATE_SYNC', (payload) => {
+      if (this.isDestroyed || !this.sys?.isActive()) return;
+      const char = this.characters.get(payload.agentId);
+      if (!char) return;
+
+      const zoneMap = AGENT_ZONE_TILES[payload.agentId];
+      const targetTile = zoneMap?.[payload.zone];
+      if (!targetTile) {
+        char.applyVisualState(payload.state, payload.bubbleText);
+        return;
+      }
+
+      const currentTile = char.getTileCoord();
+      void this.pathfinder
+        .findTilePath(currentTile, targetTile)
+        .then((path) => {
+          if (this.isDestroyed || !this.sys?.isActive()) return;
+          char.walkAlongPath(path, payload.state, payload.bubbleText);
+        });
     });
   }
 

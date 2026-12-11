@@ -212,3 +212,70 @@ export function generateOfficePixelTextures(scene: Phaser.Scene): void {
     g.fillRect(8, 22, 10, 2);
   });
 }
+
+function hexStringToNumber(hex: string, fallback = 0x38bdf8): number {
+  const clean = hex.replace('#', '').trim();
+  const parsed = Number.parseInt(clean, 16);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+const HAIR_PALETTE: Record<string, number> = {
+  manager: 0x1e1b4b,
+  researcher: 0x451a03,
+  frontend: 0x581c87,
+  backend: 0x0f172a,
+};
+
+/**
+ * Generator tekstur karakter pixel art 32x32 yang reusable untuk setiap karyawan AI
+ * (Aria, Rian, Fira, Bima, maupun karyawan baru ke-5 dst).
+ */
+export function ensureCharacterPixelTexture(
+  scene: Phaser.Scene,
+  agentId: string,
+  accentHex: string,
+): string {
+  const texKey = `char_${agentId}`;
+  if (scene.textures.exists(texKey)) return texKey;
+
+  const shirtColor = hexStringToNumber(accentHex);
+  const hairColor = HAIR_PALETTE[agentId] ?? 0x1e293b;
+
+  makeTex(scene, texKey, (g) => {
+    // Bayangan di lantai
+    g.fillStyle(0x000000, 0.35);
+    g.fillEllipse(16, 29, 16, 5);
+
+    // Kaki & sepatu
+    g.fillStyle(0x1e293b);
+    g.fillRect(11, 24, 4, 5);
+    g.fillRect(17, 24, 4, 5);
+
+    // Baju / Jaket sesuai warna aksen role
+    g.fillStyle(shirtColor);
+    g.fillRect(9, 15, 14, 10);
+    // Lengan
+    g.fillRect(7, 16, 3, 7);
+    g.fillRect(22, 16, 3, 7);
+    // Kerah putih kecil
+    g.fillStyle(0xf8fafc);
+    g.fillRect(14, 15, 4, 2);
+
+    // Kepala (kulit)
+    g.fillStyle(0xfde68a);
+    g.fillRect(10, 5, 12, 10);
+
+    // Rambut
+    g.fillStyle(hairColor);
+    g.fillRect(9, 3, 14, 4);
+    g.fillRect(9, 5, 2, 5);
+    g.fillRect(21, 5, 2, 5);
+
+    // Mata pixel
+    g.fillStyle(0x0f172a);
+    g.fillRect(12, 9, 2, 2);
+    g.fillRect(18, 9, 2, 2);
+  });
+
+  return texKey;
+}
