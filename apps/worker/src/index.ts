@@ -1,3 +1,4 @@
+import { McpManager } from '@office/ai-core';
 import {
   createOfficeAdminClient,
   registerWorkerPresence,
@@ -11,7 +12,7 @@ import { ACTIVE_OFFICE_STAFF } from './config/staff.registry';
 
 async function bootstrap(): Promise<void> {
   console.log('====================================================');
-  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 3B)');
+  console.log(' 🏢 AI PIXEL OFFICE — LOCAL AGENT WORKER (PHASE 3C)');
   console.log('====================================================');
   console.log(
     `Tim Aktif (${ACTIVE_OFFICE_STAFF.length} Agent): ${ACTIVE_OFFICE_STAFF.map((a) => `${a.avatarEmoji} ${a.displayName} (${a.id})`).join(', ')}`,
@@ -41,10 +42,38 @@ async function bootstrap(): Promise<void> {
     onlineAt: new Date().toISOString(),
   });
 
+  const mcpManager = new McpManager();
+  if (env.ENABLE_CONTEXT7_MCP.toLowerCase() === 'true') {
+    mcpManager.registerServer('context7', {
+      command: 'npx',
+      args: ['-y', '@upstash/context7-mcp'],
+      enabled: true,
+    });
+  }
+  if (env.ENABLE_SERENA_LSP_MCP.toLowerCase() === 'true') {
+    mcpManager.registerServer('serena', {
+      command: 'uvx',
+      args: [
+        '--from',
+        'git+https://github.com/oraios/serena',
+        'serena-mcp-server',
+      ],
+      enabled: true,
+    });
+  }
+
+  const enabledMcps = mcpManager.listEnabledServers();
+  if (enabledMcps.length > 0) {
+    console.log(
+      `🔌 [McpManager] Plugin MCP siap (lazy-connect): ${enabledMcps.join(', ')}`,
+    );
+  }
+
   const hub = new NotificationHub(supabaseAdmin);
   const dispatcher = new CommandDispatcher(supabaseAdmin, hub, {
     googleApiKey: env.GOOGLE_GENERATIVE_AI_API_KEY,
     maxTokensPerTask: env.MAX_TOKENS_PER_TASK,
+    mcpManager,
   });
 
   if (env.GOOGLE_GENERATIVE_AI_API_KEY && env.GOOGLE_GENERATIVE_AI_API_KEY !== 'AIzaSy...') {
@@ -106,6 +135,7 @@ async function bootstrap(): Promise<void> {
     if (telegramAdapter) {
       await telegramAdapter.stop();
     }
+    await mcpManager.closeAll();
     await hub.close();
     process.exit(0);
   };

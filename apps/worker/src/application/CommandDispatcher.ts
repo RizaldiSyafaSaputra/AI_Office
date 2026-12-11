@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {
+  McpManager,
   ProviderRegistry,
   TokenBudgetGuard,
 } from '@office/ai-core';
@@ -27,6 +28,7 @@ import {
 import { AriaManagerAgent } from '../agents/manager.agent';
 import { createSpecialistAgent } from '../agents/specialist.registry';
 import { buildWorkspaceToolsForAgent } from '../tools/workspaceTools.factory';
+import { AutoMemoryUpdater } from './MemoryUpdater';
 import { NotificationHub } from './NotificationHub';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -34,6 +36,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export interface CommandDispatcherOptions {
   googleApiKey?: string;
   maxTokensPerTask?: number;
+  mcpManager?: McpManager;
 }
 
 /**
@@ -45,6 +48,8 @@ export class CommandDispatcher {
   private readonly tasksRepo;
   private readonly projectsRepo;
   private readonly logsRepo;
+  private readonly memoryUpdater: AutoMemoryUpdater;
+  private readonly mcpManager: McpManager | null;
   private readonly providerRegistry: ProviderRegistry | null;
   private readonly managerAgent: AriaManagerAgent | null;
   private readonly maxTokensPerTask: number;
@@ -58,6 +63,8 @@ export class CommandDispatcher {
     this.tasksRepo = createTasksRepository(client);
     this.projectsRepo = createProjectsRepository(client);
     this.logsRepo = createLogsRepository(client);
+    this.memoryUpdater = new AutoMemoryUpdater(client);
+    this.mcpManager = options.mcpManager ?? null;
     this.maxTokensPerTask =
       options.maxTokensPerTask ?? DEFAULT_MAX_TOKENS_PER_TASK;
 
@@ -406,18 +413,42 @@ export class CommandDispatcher {
             this.providerRegistry,
           );
 
-          const tools = buildWorkspaceToolsForAgent(step.assigned_agent, {
-            projectRootPath: project.local_path,
-            onToolActivity: (bubbleText) =>
-              this.hub.emitAgentVisualState({
-                taskId: task.id,
-                agentId: step.assigned_agent,
-                state: 'WORKING',
-                targetZone:
-                  bubbleText.includes('Menjalankan') ? 'server_rack' : 'desk',
-                bubbleText,
-              }),
-          });
+          const onToolActivity = (bubbleText: string) =>
+            this.hub.emitAgentVisualState({
+              taskId: task.id,
+              agentId: step.assigned_agent,
+              state: 'WORKING',
+              targetZone: bubbleText.includes('Menjalankan')
+                ? 'server_rack'
+                : 'desk',
+              bubbleText,
+            });
+
+          const workspaceTools = buildWorkspaceToolsForAgent(
+            step.assigned_agent,
+            {
+              projectRootPath: project.local_path,
+              onToolActivity,
+              onSaveProjectMemory: async (memoryKey, content) => {
+                await this.projectsRepo.upsertProjectMemory({
+                  projectId: project.id,
+                  memoryKey,
+                  content,
+                  updatedByAgent: step.assigned_agent,
+                });
+              },
+            },
+          );
+
+          const mcpTools =
+            this.mcpManager && specialist.profile.allowedMcpServers.length > 0
+              ? await this.mcpManager.getToolsForServers(
+                  specialist.profile.allowedMcpServers,
+                  { onToolActivity },
+                )
+              : {};
+
+          const tools = { ...workspaceTools, ...mcpTools };
 
           const stepPrompt = [
             `Project: ${project.name}`,
@@ -594,6 +625,11 @@ export class CommandDispatcher {
       status: 'MERGED',
       resultSummary: mergedNote,
     });
+
+    // Auto-update Project Memory pasca-Merge (0 token Gemini tambahan!)
+    if (await this.directoryExists(project.local_path)) {
+      await this.memoryUpdater.refreshAfterMerge({ project, task });
+    }
 
     await this.resetTeamToLounge(task.id);
     const updated = await this.requireTask(task.id);

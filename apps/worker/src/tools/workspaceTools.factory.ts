@@ -11,6 +11,7 @@ import { z } from 'zod';
 export interface WorkspaceToolsetOptions {
   projectRootPath: string;
   onToolActivity?: (bubbleText: string) => Promise<void> | void;
+  onSaveProjectMemory?: (memoryKey: string, content: string) => Promise<void>;
 }
 
 /**
@@ -118,10 +119,34 @@ export function buildWorkspaceToolsForAgent(
   };
 
   if (agentId === 'researcher') {
-    return {
+    const researcherTools: ToolSet = {
       ...baseTools,
       [writeFile.name]: writeFile.coreTool,
     };
+
+    if (options.onSaveProjectMemory) {
+      const saveMemory = defineOfficeTool({
+        name: 'save_project_memory',
+        description:
+          'Menyimpan ringkasan arsitektur atau konvensi penting project ke database Project Memory agar hemat token di tugas berikutnya.',
+        parameters: z.object({
+          memoryKey: z
+            .string()
+            .min(2)
+            .max(40)
+            .describe('Misal: architecture_overview, conventions, api_notes'),
+          content: z.string().min(10).max(1500),
+        }),
+        execute: async ({ memoryKey, content }) => {
+          await options.onToolActivity?.(`🧠 Menyimpan memori #${memoryKey}...`);
+          await options.onSaveProjectMemory?.(memoryKey, content);
+          return { ok: true, memoryKey };
+        },
+      });
+      researcherTools[saveMemory.name] = saveMemory.coreTool;
+    }
+
+    return researcherTools;
   }
 
   if (agentId === 'frontend') {

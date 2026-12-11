@@ -3,6 +3,7 @@
 import type { ProjectRow } from '@office/database';
 import { useState } from 'react';
 import { AddProjectModal } from '@/features/project-manager/AddProjectModal';
+import { ProjectMemoryModal } from '@/features/project-manager/ProjectMemoryModal';
 import { useOfficeCommand } from '@/hooks/useOfficeCommand';
 
 export function CommandInputBar({
@@ -19,7 +20,10 @@ export function CommandInputBar({
   const [prompt, setPrompt] = useState('');
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showMemoryModal, setShowMemoryModal] = useState(false);
   const { sendCommand, isSending, lastError } = useOfficeCommand();
+  const activeProject =
+    projects.find((p) => p.id === selectedProjectId) ?? null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,6 +70,14 @@ export function CommandInputBar({
           </select>
           <button
             type="button"
+            disabled={!activeProject}
+            onClick={() => setShowMemoryModal(true)}
+            className="rounded-lg border border-purple-500/40 bg-purple-500/10 px-2.5 py-1 text-xs font-medium text-purple-300 hover:bg-purple-500/20 disabled:opacity-40"
+          >
+            🧠 Memory
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAddModal(true)}
             className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/20"
           >
@@ -106,6 +118,13 @@ export function CommandInputBar({
             onProjectCreated?.(created);
             onSelectProject(created.id);
           }}
+        />
+      ) : null}
+
+      {showMemoryModal && activeProject ? (
+        <ProjectMemoryModal
+          project={activeProject}
+          onClose={() => setShowMemoryModal(false)}
         />
       ) : null}
     </>
