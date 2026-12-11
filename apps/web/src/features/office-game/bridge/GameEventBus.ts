@@ -17,6 +17,13 @@ export type GameBusEventMap = {
   AGENT_CLICKED: {
     agentId: string;
   };
+  CAMERA_ZOOM_COMMAND: {
+    action: 'IN' | 'OUT' | 'RESET' | 'DELTA';
+    delta?: number;
+  };
+  CAMERA_ZOOM_CHANGED: {
+    zoom: number;
+  };
   SCENE_READY: {
     cols: number;
     rows: number;

@@ -1,6 +1,6 @@
 # PRD & Architecture Blueprint — AI Pixel Office (Multi-Agent Virtual Software House)
 
-> **Status**: Draft v1.1 (Omni-Channel Command & Clean Monorepo Blueprint)  
+> **Status**: v1.2 (MVP Phase 1–4 Selesai & Terverifikasi • Phase 5A–5D Terdokumentasi)  
 > **Mode Tahap Awal**: Hybrid Local-Worker (`LOCAL_MODE` di Laptop + Cloud DB & Web Hosting Ready)  
 > **Input Kontrol (Omni-Channel)**: Web Office Command Console (Langsung di Browser) **&** Telegram Bot (`grammY`) — Sinkron 2 Arah  
 > **Tech Stack Utama**: TypeScript Clean Monorepo (`pnpm` + `Turborepo`) • Next.js (App Router) + Phaser 3 + EasyStar.js • Node.js Worker + Vercel AI SDK + MCP SDK + grammY • Supabase (PostgreSQL + Realtime + Auth)  
@@ -692,20 +692,30 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbG..."
 
 Agar pembangunan terukur, modular, dan bisa langsung diuji coba di setiap tahap:
 
-- **Phase 1 — Clean Monorepo Foundation & Database Layer (Hari 1)**
-  - Inisialisasi `pnpm` + `Turborepo` di `D:\Project Experiment\AI-Pixel-Office` beserta 5 reusable packages (`@office/contracts`, `@office/database`, `@office/ai-core`, `@office/workspace-tools`, `@office/ui`).
-  - Jalankan migrasi SQL & RLS (termasuk tabel antrean `task_commands`) di **Supabase** serta *seed* daftar project lokal (`CMMS`, `Inspeksi System`, dll).
-- **Phase 2 — Unified Command Bus, Git Sandbox, & Dual Channels (Hari 2)**
-  - Bangun `@office/workspace-tools` (`PathSandbox`, `GitBranchService`, `SurgicalEditor`, `RepoMapBuilder`).
-  - Bangun `CommandDispatcher` di `apps/worker` beserta 2 adapter sekaligus: **`WebQueueSubscriber`** (menerima perintah dari Supabase/Web) dan **`TelegramAdapter`** (`grammY`).
-- **Phase 3 — Multi-Agent AI Core & Token-Saver Integration (Hari 3–4)**
-  - Bangun `BaseAgent`, `ProviderRegistry` (Gemini 2.5 Pro & Flash), `TokenBudgetGuard`, dan integrasi **Context7 MCP** di `@office/ai-core`.
-  - Rakit ke-4 karyawan AI (`Aria`, `Rian`, `Fira`, `Bima`) dan uji siklus penuh perintah $\rightarrow$ *Plan* $\rightarrow$ *Approve* $\rightarrow$ *Auto-Branch Edit* $\rightarrow$ *Verify* $\rightarrow$ *Merge/Rollback*.
-- **Phase 4 — Kantor 2D Pixel Art & Web Command Console (`apps/web`) (Hari 5–6)**
-  - Bangun `features/office-game` (Phaser 3 + `EasyStar.js` + `BaseCharacterSprite` reusable) dan `features/command-console` (chat perintah langsung dari Web, kartu *Approve/Revise*, tombol *Merge/Rollback*).
-  - Sambungkan `useOfficeRealtime` & `useOfficeCommand` sehingga perintah dari Web dan Telegram tersinkronisasi penuh dengan animasi karakter 2D, lalu *deploy* `apps/web` ke **Vercel**.
-- **Phase 5 — Polish & Ekspansi Modular (Opsional / P1–P2)**
-  - Klik karakter untuk inspeksi *live diff*, *Voice Note* Telegram, colok provider tambahan (DeepL/OpenAI), atau aktifkan `CLOUD_GIT_MODE` di VPS/Railway.
+- **✅ Phase 1 — Clean Monorepo Foundation & Database Layer (Selesai)**
+  - Inisialisasi `npm workspaces` di `D:\Project Experiment\AI-Pixel-Office` beserta 5 reusable packages (`@office/contracts`, `@office/database`, `@office/ai-core`, `@office/workspace-tools`, `@office/ui`).
+  - Migrasi SQL, *Grants*, *Realtime Publication*, & RLS (termasuk tabel antrean `task_commands`) diterapkan ke **Supabase (`supabase-aiOffice`)** serta *seed* project lokal (`CMMS`, `Inspeksi System`, `Production System`, `🧪 Sandbox Uji Coba`).
+- **✅ Phase 2 — Unified Command Bus, Git Sandbox, & Dual Channels (Selesai)**
+  - `@office/workspace-tools` (`PathSandbox`, `GitBranchService`, `SurgicalEditor`, `RepoMapBuilder`, `SafeCommandExecutor`).
+  - `CommandDispatcher` & `NotificationHub` di `apps/worker` beserta 2 adapter sinkron 2 arah: **`WebQueueSubscriber`** dan **`TelegramAdapter`** (`grammY` — `@IndividualAgent_Bot`).
+- **✅ Phase 3 (3A, 3B, 3C) — Multi-Agent AI Core, Surgical Tools, & Context7 MCP (Selesai)**
+  - **3A:** `AriaManagerAgent` (`gemini-2.5-flash`), *structured planning*, *Token Meter Live*, tombol `+ Project Baru`.
+  - **3B:** 3 Spesialis AI (`Rian`, `Fira`, `Bima`) + *role-scoped surgical workspace tools* + `ai@5` / `@ai-sdk/google@2` (dukungan *native* Gemini 2.5 `thoughtSignature`) + *auto-commit* di *safety branch* `ai/task-*`.
+  - **3C:** Real `McpManager` (**Context7 MCP** *lazy-connect* + slot **Serena LSP MCP**), `AutoMemoryUpdater` pasca-*merge* (0 token tambahan), tool `save_project_memory`, dan modal **`🧠 Project Memory`** di Web UI.
+- **✅ Phase 4 (4A, 4B, 4C) — Kantor 2D Pixel Art Phaser 3 & Production Build (Selesai)**
+  - **4A:** Peta kantor 2D pixel art 24×15 (6 ruangan) dengan *procedural textures* & wrapper *SSR-safe* `OfficeCanvasLoader`.
+  - **4B:** `BaseCharacterSprite` reusable + `EasyStar.js` A* Pathfinding + *Speech Bubbles* + tombol **`🎮 Tes Animasi (0 Token)`** + sinkronisasi *live*.
+  - **4C:** Klik karakter $\rightarrow$ `AgentInspectorDrawer` (*Activity Log* & token detail), lampu *Server Rack* reaktif, `audio: { noAudio: true, disableWebAudio: true }`, serta verifikasi `next build` siap *deploy* Vercel.
+- **⏳ Phase 5 — Post-MVP Expansion & Polish (Opsional / P1–P2)**
+  - **Phase 5A — Visual Code Diff Viewer di Web Dashboard (P1 • 0 Token Tambahan):**
+    - Worker menyimpan output `git diff` ke database/storage saat status `REVIEW_READY`.
+    - Tombol **`👁️ Lihat Diff Kode`** di Web Console menampilkan perbandingan baris *Before vs After* (hijau `+` / merah `-`) agar Boss bisa me-*review* perubahan kode langsung dari browser/HP sebelum klik `[🔀 Merge]` atau `[⏪ Rollback]`.
+  - **Phase 5B — Perintah Voice Note via Telegram (P1 • Hemat Token Audio):**
+    - Mendukung pesan suara (*Voice Note*) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mengunduh audio pendek dan mentranskripsinya dengan **Gemini Multimodal Audio** lalu langsung meneruskannya ke `CommandDispatcher`.
+  - **Phase 5C — Multi-Provider & Staff Settings Panel di Web UI (P1):**
+    - Halaman/modal **⚙️ Staff & Model Settings** untuk mengubah model per-agent secara *live* (`gemini-2.5-flash` $\leftrightarrow$ `gemini-2.5-pro`), memasang provider/tool eksternal (**OpenAI/ChatGPT**, **DeepL API** untuk dokumentasi/translasi, **Claude**), atau merekrut karyawan ke-5 (misal *QA Tester Agent*).
+  - **Phase 5D — `CLOUD_GIT_MODE` Worker 24/7 Tanpa Menyalakan Laptop (P2):**
+    - Menjalankan `apps/worker` di **Railway / Fly.io / VPS** dengan mode `WORKER_MODE="CLOUD_GIT"`: otomatis `git clone/pull` dari **GitHub Private Repo**, bekerja di branch `ai/task-*`, lalu **`git push` & membuka Pull Request (PR)** otomatis di GitHub.
 
 ---
 
@@ -722,5 +732,30 @@ Agar pembangunan terukur, modular, dan bisa langsung diuji coba di setiap tahap:
 
 ---
 
-> **Langkah Selanjutnya Setelah PRD Disetujui**:  
-> Mulai **Phase 1**: Membuat struktur monorepo `D:\Project Experiment\AI-Pixel-Office`, menyiapkan project/tabel di Supabase, dan mengetes koneksi awal Worker $\leftrightarrow$ Supabase Realtime $\leftrightarrow$ Next.js.
+## 13. Update & Future Expansion Catalog (Panggil Berdasarkan Nomor Phase)
+
+Bagian ini menyimpan seluruh rencana pembaruan ke depan beserta arsitektur solusinya. Kapan pun ingin menerapkan salah satu pembaruan di bawah, cukup sebutkan **kode Phase-nya** (misal: *"Eksekusi Phase 5A"* atau *"Eksekusi Phase 6B"*).
+
+> **Catatan Fitur Terbaru yang Sudah Aktif (Phase 4C+):**
+> - ✅ **Touchpad Pinch/Scroll Zoom In/Out (100%–250%) + Drag-to-Pan + Tombol `− | 100% | +`** pada Kantor 2D Pixel Art (`OfficeScene.ts` & `OfficeCanvas.tsx`).
+
+### Katalog Pembaruan Siap Eksekusi
+
+| Kode Phase | Nama Pembaruan | Ringkasan Solusi & Manfaat | Dampak Token / Biaya |
+|---|---|---|---|
+| **Phase 5A** | **Visual Code Diff Viewer di Web** | Worker menyimpan `git diff` saat `REVIEW_READY`. Di Web Dashboard muncul tombol **`👁️ Lihat Diff Kode`** dengan tampilan baris hijau (`+`) & merah (`-`) untuk *review* dari HP/browser sebelum *Merge* atau *Rollback*. | **0 token Gemini** (murni `git diff` lokal) |
+| **Phase 5B** | **Perintah Voice Note Telegram** | Kirim pesan suara (*Voice Note*) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mentranskripsi audio dengan **Gemini Multimodal Audio** lalu meneruskannya ke `CommandDispatcher` seperti perintah teks. | Sangat irit (~300–500 token per rekaman 15 dtk) |
+| **Phase 5C** | **Panel Settings Multi-AI & Rekrut Staff di Web UI** | Menu **⚙️ Staff & Model Settings** di Web untuk ganti model per-agent secara *live* (`gemini-2.5-flash` $\leftrightarrow$ `gemini-2.5-pro`), memasang provider/tool eksternal (**OpenAI/ChatGPT**, **DeepL API**, **Claude**), atau menambah karyawan ke-5 (misal *QA Tester Agent*). | Membantu mengontrol biaya & kualitas per peran |
+| **Phase 5D** | **`CLOUD_GIT_MODE` Worker 24/7 (Tanpa Laptop)** | Menjalankan `apps/worker` di **Railway / Fly.io / VPS**. Saat laptop mati, Worker otomatis `git clone/pull` dari **GitHub Private Repo**, edit di *branch* `ai/task-*`, lalu **`git push` & membuka Pull Request (PR)** otomatis di GitHub. | Biaya VPS/Railway (mulai gratis/trial s.d. ~\$5/bln) |
+| **Phase 6A** | **Ekspansi Ruangan Baru & Multi-Lantai 2D (`L1–L3`)** | Memperluas grid `officeMap.config.ts` untuk ruangan tambahan (*QA Lab, UI Studio, Boss Room, Pantry*) serta menambah fitur **Multi-Lantai** dengan tombol **`[L1] [L2] [L3]`** dan animasi karakter naik-turun **Lift / Elevator** antar-lantai. | **0 token Gemini** (murni frontend Phaser 3) |
+| **Phase 6B** | **Upgrade ke 3D Virtual Office (`Three.js` + `R3F`)** | Menambah modul `apps/web/src/features/office-3d/` (`three`, `@react-three/fiber`, `@react-three/drei`, *OrbitControls* 360° & *zoom touchpad*) dengan tombol *switch* `🕹️ 2D Pixel` / `🧊 3D Office`. **0% perubahan** pada Worker, Gemini AI, MCP, Telegram, maupun Supabase. Mendukung multi-lantai *cutaway* ala *The Sims*. | **0 token Gemini** (murni frontend 3D) |
+
+### Catatan Pilihan Aset Khusus **Phase 6B (3D Virtual Office)**
+Tidak wajib membuat model 3D secara manual di Blender sebelum mulai. Saat eksekusi **Phase 6B**, cukup pilih salah satu dari 3 jalur aset berikut:
+1. **Opsi 1 — Procedural Voxel / Low-Poly 3D via Kode (Paling Cepat & Rp 0):** Gedung, meja, monitor, dan karakter 3D dibuat langsung lewat kode Three.js bergaya *Voxel / Crossy Road / Monument Valley*.
+2. **Opsi 2 — Aset 3D Gratis Siap Pakai (`.glb` / `.gltf`):** Menggunakan paket gratis seperti **Kenney.nl (Furniture & Mini Characters)**, **Quaternius**, atau animasi **Mixamo** yang ditaruh di `apps/web/public/models/`.
+3. **Opsi 3 — Custom Blender (`.glb`):** Jika ingin desain gedung/avatar kustom buatan sendiri, cukup ekspor format `.glb` lalu masukkan ke `apps/web/public/models/` untuk dirakit ke dalam *scene* React Three Fiber.
+
+---
+
+> **Status Saat Ini**: MVP **Phase 1–4 (+ Touchpad Zoom & Pan)** sudah terimplementasi penuh di `D:\Project Experiment\AI-Pixel-Office` (GitHub: `RizaldiSyafaSaputra/AI_Office`). Untuk menerapkan pembaruan di atas kapan saja, cukup sebutkan nomor *Phase*-nya (misal: **Phase 5A**, **Phase 6A**, atau **Phase 6B**).

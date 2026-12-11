@@ -4,6 +4,8 @@ import { gameEventBus } from '../bridge/GameEventBus';
 import {
   AGENT_ZONE_TILES,
   buildOfficeFloorGrid,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   MAP_COLS,
   MAP_ROWS,
   OFFICE_FURNITURE,
@@ -25,7 +27,13 @@ export class OfficeScene extends Phaser.Scene {
   private characters = new Map<string, BaseCharacterSprite>();
   private unsubAgentBus: (() => void) | null = null;
   private unsubServerBus: (() => void) | null = null;
+  private unsubZoomBus: (() => void) | null = null;
   private isDestroyed = false;
+  private isPanning = false;
+  private panStartX = 0;
+  private panStartY = 0;
+  private camStartScrollX = 0;
+  private camStartScrollY = 0;
 
   constructor() {
     super({ key: 'OfficeScene' });
@@ -41,6 +49,7 @@ export class OfficeScene extends Phaser.Scene {
     this.isDestroyed = false;
     this.pathfinder = new PathfinderSystem();
     this.spawnOfficeStaff();
+    this.setupCameraZoomAndPan();
     this.bindRealtimeBridge();
 
     const cleanup = () => {
@@ -49,6 +58,8 @@ export class OfficeScene extends Phaser.Scene {
       this.unsubAgentBus = null;
       this.unsubServerBus?.();
       this.unsubServerBus = null;
+      this.unsubZoomBus?.();
+      this.unsubZoomBus = null;
       this.characters.clear();
     };
 
@@ -77,6 +88,56 @@ export class OfficeScene extends Phaser.Scene {
       );
       this.characters.set(profile.id, charSprite);
     }
+  }
+
+  private setupCameraZoomAndPan(): void {
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    cam.setZoom(1);
+
+    const applyZoom = (nextZoom: number) => {
+      if (this.isDestroyed || !this.sys?.isActive()) return;
+      const clamped = Phaser.Math.Clamp(Number(nextZoom.toFixed(2)), 1, 2.5);
+      cam.setZoom(clamped);
+      if (clamped <= 1.01) {
+        cam.centerOn(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+      }
+      gameEventBus.emit('CAMERA_ZOOM_CHANGED', { zoom: clamped });
+    };
+
+    // Drag-to-pan saat kamera sedang di-zoom in (> 1x)
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (cam.zoom <= 1.01) return;
+      this.isPanning = true;
+      this.panStartX = pointer.x;
+      this.panStartY = pointer.y;
+      this.camStartScrollX = cam.scrollX;
+      this.camStartScrollY = cam.scrollY;
+    });
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!this.isPanning || !pointer.isDown) return;
+      const dx = (this.panStartX - pointer.x) / cam.zoom;
+      const dy = (this.panStartY - pointer.y) / cam.zoom;
+      cam.scrollX = this.camStartScrollX + dx;
+      cam.scrollY = this.camStartScrollY + dy;
+    });
+
+    this.input.on('pointerup', () => {
+      this.isPanning = false;
+    });
+
+    this.unsubZoomBus = gameEventBus.on('CAMERA_ZOOM_COMMAND', (cmd) => {
+      if (cmd.action === 'RESET') {
+        applyZoom(1);
+      } else if (cmd.action === 'IN') {
+        applyZoom(cam.zoom + 0.25);
+      } else if (cmd.action === 'OUT') {
+        applyZoom(cam.zoom - 0.25);
+      } else if (cmd.action === 'DELTA' && typeof cmd.delta === 'number') {
+        applyZoom(cam.zoom + cmd.delta);
+      }
+    });
   }
 
   private bindRealtimeBridge(): void {

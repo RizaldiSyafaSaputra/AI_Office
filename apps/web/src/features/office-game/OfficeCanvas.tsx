@@ -21,19 +21,42 @@ export default function OfficeCanvas({
   const demoTimersRef = useRef<number[]>([]);
   const [sceneReady, setSceneReady] = useState(false);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   useEffect(() => {
     const unsubReady = gameEventBus.on('SCENE_READY', () => {
       setSceneReady(true);
     });
+    const unsubZoom = gameEventBus.on('CAMERA_ZOOM_CHANGED', ({ zoom }) => {
+      setZoomLevel(zoom);
+    });
 
-    if (!containerRef.current) {
-      return () => unsubReady();
+    const el = containerRef.current;
+    if (!el) {
+      return () => {
+        unsubReady();
+        unsubZoom();
+      };
     }
+
+    // Tangkap gesture touchpad pinch-to-zoom (ctrlKey + wheel) & scroll wheel di atas kanvas
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.ctrlKey ? -e.deltaY * 0.012 : -e.deltaY * 0.0025;
+      const clampedStep = Math.max(-0.25, Math.min(0.25, step));
+      if (Math.abs(clampedStep) > 0.005) {
+        gameEventBus.emit('CAMERA_ZOOM_COMMAND', {
+          action: 'DELTA',
+          delta: clampedStep,
+        });
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
 
     const game = new Phaser.Game({
       type: Phaser.AUTO,
-      parent: containerRef.current,
+      parent: el,
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       backgroundColor: '#020617',
@@ -52,6 +75,8 @@ export default function OfficeCanvas({
 
     return () => {
       unsubReady();
+      unsubZoom();
+      el.removeEventListener('wheel', handleWheel);
       demoTimersRef.current.forEach((id) => window.clearTimeout(id));
       demoTimersRef.current = [];
       game.destroy(true);
@@ -173,7 +198,39 @@ export default function OfficeCanvas({
             real-time
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center rounded-md border border-slate-700 bg-slate-900 text-[11px]">
+            <button
+              type="button"
+              onClick={() =>
+                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'OUT' })
+              }
+              className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+              title="Zoom Out"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'RESET' })
+              }
+              className="border-x border-slate-700 px-2 py-1 font-mono text-slate-300 hover:bg-slate-800"
+              title="Reset Zoom 100%"
+            >
+              {Math.round(zoomLevel * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'IN' })
+              }
+              className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+              title="Zoom In"
+            >
+              +
+            </button>
+          </div>
           <button
             type="button"
             disabled={!sceneReady || demoRunning}
