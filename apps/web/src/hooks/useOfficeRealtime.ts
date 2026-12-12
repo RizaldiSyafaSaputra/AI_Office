@@ -13,7 +13,8 @@ import {
   subscribeToOfficeEvents,
   subscribeWorkerPresence,
 } from '@office/database';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
 
 export interface LiveAgentRuntimeState {
   state: AgentVisualState;
@@ -45,13 +46,23 @@ export function useOfficeRealtime() {
     cachedTokens: 0,
   });
 
+  const clearRecentEvents = useCallback(() => {
+    setRecentEvents([]);
+  }, []);
+
+  useEffect(() => {
+    return gameEventBus.on('DEMO_FEED_EVENT', (event) => {
+      setRecentEvents((prev) => [event, ...prev].slice(0, 40));
+    });
+  }, []);
+
   useEffect(() => {
     if (!supabaseConfigured) return;
 
     const client = createOfficeBrowserClient();
 
     const unsubEvents = subscribeToOfficeEvents(client, (event) => {
-      setRecentEvents((prev) => [event, ...prev].slice(0, 30));
+      setRecentEvents((prev) => [event, ...prev].slice(0, 40));
 
       if (event.type === 'AGENT_STATE_CHANGED') {
         setAgentStates((prev) => ({
@@ -88,5 +99,6 @@ export function useOfficeRealtime() {
     agentStates,
     tokenStats,
     recentEvents,
+    clearRecentEvents,
   };
 }

@@ -6,11 +6,7 @@ import {
   createProjectsRepository,
   type ProjectRow,
 } from '@office/database';
-import {
-  AgentAvatarBadge,
-  formatShortTime,
-  TokenMeterBar,
-} from '@office/ui';
+import { AgentAvatarBadge, TokenMeterBar } from '@office/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -20,6 +16,7 @@ import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
 import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
 import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
+import { LiveActivityFeed } from '@/features/telemetry/LiveActivityFeed';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
 import { useActiveTask } from '@/hooks/useActiveTask';
 import { useOfficeRealtime } from '@/hooks/useOfficeRealtime';
@@ -31,6 +28,7 @@ export default function OfficeDashboardPage() {
     agentStates,
     tokenStats,
     recentEvents,
+    clearRecentEvents,
   } = useOfficeRealtime();
 
   const [projects, setProjects] = useState<ProjectRow[]>([]);
@@ -38,8 +36,13 @@ export default function OfficeDashboardPage() {
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
   const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
+  const [mounted, setMounted] = useState(false);
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     return gameEventBus.on('AGENT_CLICKED', ({ agentId }) => {
@@ -77,6 +80,14 @@ export default function OfficeDashboardPage() {
         // Akan kosong jika belum login atau migrasi SQL belum dijalankan
       });
   }, [supabaseConfigured]);
+
+  if (!mounted) {
+    return (
+      <main className="flex h-screen w-screen items-center justify-center bg-[#020617] text-xs text-slate-400">
+        🕹️ Menyiapkan AI Pixel Office...
+      </main>
+    );
+  }
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#020617]">
@@ -249,31 +260,10 @@ export default function OfficeDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              📡 Live Event Stream
-            </h3>
-            {recentEvents.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Belum ada aktivitas real-time. Nyalakan Local Worker &amp; kirim
-                tugas dari Web atau Telegram.
-              </p>
-            ) : (
-              <ul className="space-y-1.5 font-mono text-[11px] text-slate-300">
-                {recentEvents.slice(0, 8).map((ev, idx) => (
-                  <li
-                    key={`${ev.timestamp}-${idx}`}
-                    className="rounded bg-slate-950/70 px-2 py-1"
-                  >
-                    <span className="text-slate-500">
-                      [{formatShortTime(ev.timestamp)}]
-                    </span>{' '}
-                    {ev.type}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <LiveActivityFeed
+            events={recentEvents}
+            onClear={clearRecentEvents}
+          />
         </div>
       </aside>
 

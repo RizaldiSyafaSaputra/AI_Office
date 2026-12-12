@@ -113,72 +113,85 @@ export default function OfficeCanvas({
       demoTimersRef.current.push(id);
     };
 
-    for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
+    const emitDemo = (
+      agentId: string,
+      state: LiveAgentRuntimeState['state'],
+      zone: LiveAgentRuntimeState['zone'],
+      bubbleText?: string,
+    ) => {
       gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: id,
-        state: 'BRIEFING',
-        zone: 'meeting',
-        bubbleText:
-          id === 'manager'
-            ? 'Briefing pembagian tugas!'
-            : 'Siap menerima tugas!',
+        agentId,
+        state,
+        zone,
+        bubbleText,
       });
+      gameEventBus.emit('DEMO_FEED_EVENT', {
+        type: 'AGENT_STATE_CHANGED',
+        taskId: 'demo',
+        agentId,
+        state,
+        targetZone: zone,
+        bubbleText,
+        timestamp: new Date().toISOString(),
+      });
+    };
+
+    gameEventBus.emit('DEMO_FEED_EVENT', {
+      type: 'TASK_STATUS_CHANGED',
+      taskId: 'demo',
+      projectId: 'demo',
+      status: 'IN_PROGRESS',
+      summary: 'Simulasi demo: Tim AI memulai rapat & pembagian tugas (0 token).',
+      timestamp: new Date().toISOString(),
+    });
+
+    for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
+      emitDemo(
+        id,
+        'BRIEFING',
+        'meeting',
+        id === 'manager'
+          ? 'Briefing pembagian tugas!'
+          : 'Siap menerima tugas!',
+      );
     }
 
     schedule(3200, () => {
-      gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: 'manager',
-        state: 'WORKING',
-        zone: 'desk',
-        bubbleText: 'Memantau progres tim...',
-      });
-      gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: 'researcher',
-        state: 'WORKING',
-        zone: 'desk',
-        bubbleText: 'MCP Context7: cek docs...',
-      });
-      gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: 'frontend',
-        state: 'WORKING',
-        zone: 'desk',
-        bubbleText: 'Edit komponen UI...',
-      });
-      gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: 'backend',
-        state: 'WORKING',
-        zone: 'desk',
-        bubbleText: 'Implementasi API...',
-      });
+      emitDemo('manager', 'WORKING', 'desk', 'Memantau progres tim...');
+      emitDemo('researcher', 'WORKING', 'desk', 'MCP Context7: cek docs...');
+      emitDemo('frontend', 'WORKING', 'desk', 'Edit komponen UI...');
+      emitDemo('backend', 'WORKING', 'desk', 'Implementasi API...');
     });
 
     schedule(7000, () => {
-      gameEventBus.emit('AGENT_STATE_SYNC', {
-        agentId: 'backend',
-        state: 'WORKING',
-        zone: 'server_rack',
-        bubbleText: 'Cek tsc --noEmit...',
+      gameEventBus.emit('DEMO_FEED_EVENT', {
+        type: 'TASK_STATUS_CHANGED',
+        taskId: 'demo',
+        projectId: 'demo',
+        status: 'VERIFYING',
+        summary: 'Bima sedang mengecek kompilasi TypeScript di Server Rack.',
+        timestamp: new Date().toISOString(),
       });
+      emitDemo('backend', 'WORKING', 'server_rack', 'Cek tsc --noEmit...');
     });
 
     schedule(10200, () => {
+      gameEventBus.emit('DEMO_FEED_EVENT', {
+        type: 'TASK_STATUS_CHANGED',
+        taskId: 'demo',
+        projectId: 'demo',
+        status: 'REVIEW_READY',
+        summary: 'Simulasi selesai! Kode siap direview & di-merge.',
+        timestamp: new Date().toISOString(),
+      });
       for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
-        gameEventBus.emit('AGENT_STATE_SYNC', {
-          agentId: id,
-          state: 'CELEBRATING',
-          zone: 'lounge',
-          bubbleText: 'Tugas selesai! Siap Merge!',
-        });
+        emitDemo(id, 'CELEBRATING', 'lounge', 'Tugas selesai! Siap Merge!');
       }
     });
 
     schedule(13200, () => {
       for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
-        gameEventBus.emit('AGENT_STATE_SYNC', {
-          agentId: id,
-          state: 'IDLE',
-          zone: 'lounge',
-        });
+        emitDemo(id, 'IDLE', 'lounge');
       }
       setDemoRunning(false);
     });

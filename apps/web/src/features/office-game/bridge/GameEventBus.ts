@@ -1,5 +1,6 @@
 import type {
   AgentVisualState,
+  OfficeRealtimeEvent,
   OfficeZoneTarget,
   TaskStatus,
 } from '@office/contracts';
@@ -11,6 +12,7 @@ export type GameBusEventMap = {
     zone: OfficeZoneTarget;
     bubbleText?: string;
   };
+  DEMO_FEED_EVENT: OfficeRealtimeEvent;
   SERVER_STATUS_SYNC: {
     status: TaskStatus | 'IDLE';
   };
