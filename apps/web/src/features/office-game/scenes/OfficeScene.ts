@@ -32,6 +32,7 @@ export class OfficeScene extends Phaser.Scene {
   private unsubServerBus: (() => void) | null = null;
   private unsubZoomBus: (() => void) | null = null;
   private unsubAmbientBus: (() => void) | null = null;
+  private unsubInteractBus: (() => void) | null = null;
   private isDestroyed = false;
   private isPanning = false;
   private panStartX = 0;
@@ -62,6 +63,21 @@ export class OfficeScene extends Phaser.Scene {
     this.setupCameraZoomAndPan();
     this.bindRealtimeBridge();
 
+    // Tutup action bubble karakter lain saat satu karakter dibuka, atau saat klik area kosong
+    this.events.on('CHARACTER_BUBBLE_OPENED', (openedAgentId: string) => {
+      for (const [id, char] of this.characters.entries()) {
+        if (id !== openedAgentId) {
+          char.closeActionBubble();
+        }
+      }
+    });
+
+    this.input.on('pointerdown', () => {
+      for (const char of this.characters.values()) {
+        char.closeActionBubble();
+      }
+    });
+
     const cleanup = () => {
       this.isDestroyed = true;
       this.ambientLife?.destroy();
@@ -74,6 +90,8 @@ export class OfficeScene extends Phaser.Scene {
       this.unsubZoomBus = null;
       this.unsubAmbientBus?.();
       this.unsubAmbientBus = null;
+      this.unsubInteractBus?.();
+      this.unsubInteractBus = null;
       this.realBusyAgents.clear();
       this.characters.clear();
     };
@@ -197,6 +215,16 @@ export class OfficeScene extends Phaser.Scene {
       'AMBIENT_LIFE_TOGGLE',
       ({ enabled }) => {
         this.ambientLife?.setEnabled(enabled);
+      },
+    );
+
+    this.unsubInteractBus = gameEventBus.on(
+      'BOSS_INTERACT_AGENT',
+      ({ agentId, action }) => {
+        if (this.isDestroyed || !this.sys?.isActive()) return;
+        const char = this.characters.get(agentId);
+        if (!char) return;
+        char.reactToBossInteraction(action);
       },
     );
 

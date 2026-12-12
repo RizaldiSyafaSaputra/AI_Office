@@ -38,6 +38,9 @@ export default function OfficeDashboardPage() {
   const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
+  const [agentMorales, setAgentMorales] = useState<Record<string, number>>(() =>
+    Object.fromEntries(DEFAULT_OFFICE_STAFF.map((a) => [a.id, 85])),
+  );
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
 
   useEffect(() => {
@@ -45,9 +48,31 @@ export default function OfficeDashboardPage() {
   }, []);
 
   useEffect(() => {
-    return gameEventBus.on('AGENT_CLICKED', ({ agentId }) => {
+    const unsubClick = gameEventBus.on('AGENT_CLICKED', ({ agentId }) => {
       setInspectedAgentId(agentId);
     });
+    const unsubInteract = gameEventBus.on(
+      'BOSS_INTERACT_AGENT',
+      ({ agentId, action }) => {
+        const deltaMap = {
+          praise: 10,
+          coffee: 12,
+          greet: 5,
+          scold: -12,
+        } as const;
+        setAgentMorales((prev) => ({
+          ...prev,
+          [agentId]: Math.max(
+            15,
+            Math.min(100, (prev[agentId] ?? 85) + deltaMap[action]),
+          ),
+        }));
+      },
+    );
+    return () => {
+      unsubClick();
+      unsubInteract();
+    };
   }, []);
 
   const inspectedAgent = inspectedAgentId
@@ -272,6 +297,10 @@ export default function OfficeDashboardPage() {
           agent={inspectedAgent}
           runtimeState={agentStates[inspectedAgent.id]}
           activeTaskId={activeTask?.id ?? null}
+          morale={agentMorales[inspectedAgent.id] ?? 85}
+          onMoraleChange={(agentId, nextMorale) =>
+            setAgentMorales((prev) => ({ ...prev, [agentId]: nextMorale }))
+          }
           onClose={() => setInspectedAgentId(null)}
         />
       ) : null}

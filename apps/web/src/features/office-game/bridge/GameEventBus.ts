@@ -5,6 +5,8 @@ import type {
   TaskStatus,
 } from '@office/contracts';
 
+export type BossInteractionType = 'praise' | 'scold' | 'coffee' | 'greet';
+
 export type GameBusEventMap = {
   AGENT_STATE_SYNC: {
     agentId: string;
@@ -18,6 +20,10 @@ export type GameBusEventMap = {
   };
   AGENT_CLICKED: {
     agentId: string;
+  };
+  BOSS_INTERACT_AGENT: {
+    agentId: string;
+    action: BossInteractionType;
   };
   CAMERA_ZOOM_COMMAND: {
     action: 'IN' | 'OUT' | 'RESET' | 'DELTA';

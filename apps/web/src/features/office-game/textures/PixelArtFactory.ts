@@ -226,16 +226,20 @@ const HAIR_PALETTE: Record<string, number> = {
   backend: 0x0f172a,
 };
 
+export type CharacterExpression = 'normal' | 'happy' | 'nervous' | 'focused';
+
 /**
  * Generator tekstur karakter pixel art 32x32 yang reusable untuk setiap karyawan AI
- * (Aria, Rian, Fira, Bima, maupun karyawan baru ke-5 dst).
+ * dengan 4 varian ekspresi wajah (normal, happy, nervous, focused).
  */
 export function ensureCharacterPixelTexture(
   scene: Phaser.Scene,
   agentId: string,
   accentHex: string,
+  expression: CharacterExpression = 'normal',
 ): string {
-  const texKey = `char_${agentId}`;
+  const texKey =
+    expression === 'normal' ? `char_${agentId}` : `char_${agentId}_${expression}`;
   if (scene.textures.exists(texKey)) return texKey;
 
   const shirtColor = hexStringToNumber(accentHex);
@@ -276,10 +280,44 @@ export function ensureCharacterPixelTexture(
     g.fillRect(9, 5, 2, 5);
     g.fillRect(21, 5, 2, 5);
 
-    // Mata pixel tegas
-    g.fillStyle(0x020617);
-    g.fillRect(12, 9, 2, 2);
-    g.fillRect(18, 9, 2, 2);
+    // Ekspresi Wajah Pixel
+    if (expression === 'happy') {
+      // Mata tersenyum (^ ^) + pipi merona + senyum lebar
+      g.fillStyle(0x020617);
+      g.fillRect(12, 8, 3, 1);
+      g.fillRect(17, 8, 3, 1);
+      g.fillStyle(0xf472b6);
+      g.fillRect(11, 10, 2, 2);
+      g.fillRect(19, 10, 2, 2);
+      g.fillStyle(0x991b1b);
+      g.fillRect(14, 11, 4, 2);
+    } else if (expression === 'nervous') {
+      // Mata cemas melebar + tetesan keringat biru + mulut tegang
+      g.fillStyle(0xffffff);
+      g.fillRect(11, 8, 3, 3);
+      g.fillRect(18, 8, 3, 3);
+      g.fillStyle(0x020617);
+      g.fillRect(12, 9, 2, 2);
+      g.fillRect(18, 9, 2, 2);
+      g.fillStyle(0x38bdf8);
+      g.fillRect(21, 6, 2, 3); // keringat
+      g.fillStyle(0x475569);
+      g.fillRect(14, 12, 4, 1);
+    } else if (expression === 'focused') {
+      // Alis tajam fokus + mata tegas
+      g.fillStyle(0x020617);
+      g.fillRect(11, 8, 4, 1);
+      g.fillRect(17, 8, 4, 1);
+      g.fillRect(12, 9, 2, 2);
+      g.fillRect(18, 9, 2, 2);
+      g.fillStyle(0x92400e);
+      g.fillRect(14, 12, 4, 1);
+    } else {
+      // Normal: Mata pixel tegas
+      g.fillStyle(0x020617);
+      g.fillRect(12, 9, 2, 2);
+      g.fillRect(18, 9, 2, 2);
+    }
   });
 
   return texKey;
