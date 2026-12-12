@@ -158,6 +158,7 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
       status: TaskStatus;
       gitBranch?: string | null;
       resultSummary?: string;
+      diffPatch?: string | null;
     }): Promise<void> {
       const isTerminal =
         input.status === 'MERGED' ||
@@ -174,6 +175,9 @@ export function createTasksRepository(client: OfficeSupabaseClient) {
             : {}),
           ...(input.resultSummary
             ? { result_summary: input.resultSummary }
+            : {}),
+          ...(input.diffPatch !== undefined
+            ? { diff_patch: input.diffPatch }
             : {}),
           ...(isTerminal ? { completed_at: new Date().toISOString() } : {}),
         })

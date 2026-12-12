@@ -47,6 +47,7 @@ export type TaskRow = {
   git_branch: string | null;
   status: TaskStatus;
   result_summary: string | null;
+  diff_patch: string | null;
   total_input_tokens: number;
   total_output_tokens: number;
   total_cached_tokens: number;
@@ -159,6 +160,7 @@ export type Database = {
           git_branch?: string | null;
           status?: TaskStatus;
           result_summary?: string | null;
+          diff_patch?: string | null;
           total_input_tokens?: number;
           total_output_tokens?: number;
           total_cached_tokens?: number;
@@ -176,6 +178,7 @@ export type Database = {
           git_branch?: string | null;
           status?: TaskStatus;
           result_summary?: string | null;
+          diff_patch?: string | null;
           total_input_tokens?: number;
           total_output_tokens?: number;
           total_cached_tokens?: number;

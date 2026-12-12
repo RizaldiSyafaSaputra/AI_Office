@@ -128,6 +128,42 @@ export class GitBranchService {
     }
   }
 
+  /**
+   * Mengambil unified git diff (baris + hijau / - merah) terhadap branch utama
+   * untuk ditampilkan di Visual Code Diff Viewer Web Dashboard (0 token AI).
+   */
+  async getUnifiedDiffPatch(
+    baseBranch: string,
+    maxChars = 60_000,
+  ): Promise<string | null> {
+    if (!(await this.isGitRepository())) {
+      return null;
+    }
+    try {
+      const targetBase = (await this.branchExists(baseBranch))
+        ? baseBranch
+        : 'HEAD~1';
+      const { stdout } = await this.runGit([
+        'diff',
+        '--no-color',
+        '--unified=3',
+        targetBase,
+        '--',
+        '.',
+        ':(exclude)package-lock.json',
+        ':(exclude)pnpm-lock.yaml',
+        ':(exclude)yarn.lock',
+      ]);
+      const trimmed = stdout.trim();
+      if (!trimmed) return null;
+      return trimmed.length > maxChars
+        ? `${trimmed.slice(0, maxChars)}\n\n... [Diff dipotong karena melebihi batas tampilan ${maxChars.toLocaleString()} karakter]`
+        : trimmed;
+    } catch {
+      return null;
+    }
+  }
+
   async mergeTaskBranchInto(
     taskBranch: string,
     preferredDefaultBranch: string,

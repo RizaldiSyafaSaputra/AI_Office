@@ -562,6 +562,10 @@ export class CommandDispatcher {
       ? await git.getDiffStatSummary(project.default_branch)
       : gitNote || 'Mode non-Git.';
 
+    const diffPatch = branchName
+      ? await git.getUnifiedDiffPatch(project.default_branch)
+      : null;
+
     const summaryText = [
       branchName
         ? `Safety branch aktif: \`${branchName}\` (${committed ? 'Perubahan di-commit otomatis' : 'Tidak ada file baru di-commit'})`
@@ -576,6 +580,7 @@ export class CommandDispatcher {
       taskId: task.id,
       status: 'REVIEW_READY',
       resultSummary: summaryText,
+      diffPatch,
     });
 
     // 4. Selesai & Kembali ke Lounge
