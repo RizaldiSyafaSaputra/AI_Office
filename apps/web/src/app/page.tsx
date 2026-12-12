@@ -15,7 +15,6 @@ import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel'
 import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
 import { OFFICE_NPC_ROSTER } from '@/features/office-game/config/npcRoster.config';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
-import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
 import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
 import { LiveActivityFeed } from '@/features/telemetry/LiveActivityFeed';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
@@ -35,7 +34,7 @@ export default function OfficeDashboardPage() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
+  const [viewMode, setViewMode] = useState<'pixel' | '3d'>('pixel');
   const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
   const [isTopBarExpanded, setIsTopBarExpanded] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -131,9 +130,29 @@ export default function OfficeDashboardPage() {
             fullscreen
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center overflow-y-auto p-6">
-            <div className="w-full max-w-4xl">
-              <OfficeStagePreview agentStates={agentStates} />
+          <div className="flex h-full w-full items-center justify-center p-6">
+            <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-950/90 p-7 text-center shadow-2xl backdrop-blur-md">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/10 text-3xl">
+                🧊
+              </div>
+              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                🚧 Phase 6B — Segera Hadir
+              </span>
+              <h2 className="mt-3 text-base font-bold text-white">
+                Tampilan Kantor 3D Masih Dalam Tahap Pengembangan
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                Mode 3D Virtual Office (Low-Poly / Voxel dengan OrbitControl
+                360° & multi-lantai) sedang disiapkan. Sementara ini kamu bisa
+                menggunakan mode 2D Pixel Office 3 Lantai.
+              </p>
+              <button
+                type="button"
+                onClick={() => setViewMode('pixel')}
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
+              >
+                🕹️ Kembali ke 2D Pixel Office
+              </button>
             </div>
           </div>
         )}
@@ -157,14 +176,14 @@ export default function OfficeDashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
+                onClick={() => setViewMode('3d')}
                 className={`rounded-md px-2 py-1 font-medium transition ${
-                  viewMode === 'grid'
+                  viewMode === '3d'
                     ? 'bg-sky-600 text-white'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                📋 Grid
+                🧊 3D
               </button>
             </div>
 
@@ -199,7 +218,7 @@ export default function OfficeDashboardPage() {
           <button
             type="button"
             onClick={() => setIsTopBarExpanded(true)}
-            title="Buka Status Worker, Mode 2D/Grid & Akun"
+            title="Buka Status Worker, Mode 2D/3D & Akun"
             className="flex items-center gap-2 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-slate-900"
           >
             <ChevronLeft className="h-3.5 w-3.5 text-slate-400" />
