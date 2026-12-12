@@ -43,6 +43,11 @@ export type GameBusEventMap = {
     activeFloor: FloorNumber;
     counts: Record<FloorNumber, number>;
   };
+  CHARACTER_PROFILE_UPDATED: {
+    agentId: string;
+    displayName: string;
+    homeFloor: FloorNumber;
+  };
   SCENE_READY: {
     cols: number;
     rows: number;

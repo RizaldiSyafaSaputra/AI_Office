@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^2.0.117",
     "@ai-sdk/google": "^2.0.115",
+    "@ai-sdk/openai-compatible": "^1.0.65",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "@office/contracts": "*",
     "ai": "^5.0.297",

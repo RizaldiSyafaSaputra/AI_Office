@@ -10,16 +10,18 @@
 
 ## 1. Ringkasan Eksekutif (Executive Summary)
 
-**AI Pixel Office** adalah sistem *Multi-Agent Virtual Software House* pribadi yang menggabungkan:
-1. **Kontrol Dua Jalur (*Omni-Channel*: Web UI & Telegram)**: Pengguna bebas memilih project, memberi perintah tugas baru, menyetujui/merevisi rencana kerja, hingga melakukan *Merge/Rollback* **langsung melalui Web Kantor 2D** saat di depan layar, **ataupun lewat chat Telegram** saat sedang mobile. Kedua jalur tersinkronisasi *real-time* (tugas yang dimulai dari Web bisa dipantau dan di-*approve* lewat Telegram, begitu pula sebaliknya).
-2. **Eksekusi Kode Nyata & Aman di PC Lokal**: Tim AI (1 Manager + 3 Spesialis) dapat membaca, meriset, menulis, mengedit kode, dan mengetes *build* langsung di folder workspace laptop (`D:\Project Experiment\...`) di dalam *isolated Git branch*.
+**AI Pixel Office** adalah sistem _Multi-Agent Virtual Software House_ pribadi yang menggabungkan:
+
+1. **Kontrol Dua Jalur (_Omni-Channel_: Web UI & Telegram)**: Pengguna bebas memilih project, memberi perintah tugas baru, menyetujui/merevisi rencana kerja, hingga melakukan _Merge/Rollback_ **langsung melalui Web Kantor 2D** saat di depan layar, **ataupun lewat chat Telegram** saat sedang mobile. Kedua jalur tersinkronisasi _real-time_ (tugas yang dimulai dari Web bisa dipantau dan di-_approve_ lewat Telegram, begitu pula sebaliknya).
+2. **Eksekusi Kode Nyata & Aman di PC Lokal**: Tim AI (1 Manager + 3 Spesialis) dapat membaca, meriset, menulis, mengedit kode, dan mengetes _build_ langsung di folder workspace laptop (`D:\Project Experiment\...`) di dalam _isolated Git branch_.
 3. **Efisiensi Token Ekstrem**: Menggunakan strategi **Gemini-First** yang diperkuat plugin open-source GitHub (**Tree-sitter/Repomix Repo-Map**, **Serena/LSP Symbol MCP**, **Context7 Docs MCP**, dan **Project Memory Cache**) agar AI tidak membaca seluruh file secara berulang.
-4. **Visualisasi Kantor 2D Pixel Art Interaktif**: Dashboard berbasis **Next.js + Phaser 3** yang bukan sekadar layar pemantau, melainkan *Command & Monitoring Center* tempat pengguna memberi perintah sekaligus melihat karakter karyawan AI bergerak antar-ruangan, rapat di *Meeting Room*, mengetik di meja kerja, dan melaporkan pemakaian token.
-5. **Arsitektur Monorepo *High-Maintainability* (DRY & Modular)**: Kode dipecah ke dalam *reusable packages* (`contracts`, `database`, `ai-core`, `workspace-tools`, `ui`) sehingga penambahan karyawan AI baru, *channel* perintah baru, atau fitur UI baru tidak pernah menulis ulang logika inti.
+4. **Visualisasi Kantor 2D Pixel Art Interaktif**: Dashboard berbasis **Next.js + Phaser 3** yang bukan sekadar layar pemantau, melainkan _Command & Monitoring Center_ tempat pengguna memberi perintah sekaligus melihat karakter karyawan AI bergerak antar-ruangan, rapat di _Meeting Room_, mengetik di meja kerja, dan melaporkan pemakaian token.
+5. **Arsitektur Monorepo _High-Maintainability_ (DRY & Modular)**: Kode dipecah ke dalam _reusable packages_ (`contracts`, `database`, `ai-core`, `workspace-tools`, `ui`) sehingga penambahan karyawan AI baru, _channel_ perintah baru, atau fitur UI baru tidak pernah menulis ulang logika inti.
 
 Arsitektur dirancang **Modular & Dual-Mode**:
+
 - **Provider-Agnostic**: Tahap awal 100% menggunakan keluarga model **Google Gemini** (satu pintu API), namun setiap agent dapat diganti modelnya atau disambungkan ke API eksternal (**OpenAI/ChatGPT, DeepL, Claude, dll.**) hanya melalui file konfigurasi.
-- **Deployment-Flexible**: Tahap awal menjalankan *Worker* di laptop (Rp 0 biaya VPS), namun menggunakan **Supabase Realtime & PostgreSQL** sehingga Web Kantor 2D bisa dibuka dari **Vercel** dan *Worker* siap dipindah ke VPS/Railway (mode GitHub) kapan saja tanpa merombak kode.
+- **Deployment-Flexible**: Tahap awal menjalankan _Worker_ di laptop (Rp 0 biaya VPS), namun menggunakan **Supabase Realtime & PostgreSQL** sehingga Web Kantor 2D bisa dibuka dari **Vercel** dan _Worker_ siap dipindah ke VPS/Railway (mode GitHub) kapan saja tanpa merombak kode.
 
 ---
 
@@ -63,9 +65,10 @@ Arsitektur dirancang **Modular & Dual-Mode**:
 ```
 
 ### 2.2 Mengapa Kombinasi Ini Dipilih?
-1. **Perintah dari Web Vercel ke Laptop Tanpa *Port-Forwarding / Ngrok***: Saat kamu mengetik perintah atau menekan tombol *Approve/Merge* di Web (`apps/web`), aplikasi menulis ke tabel antrean **`task_commands`** di Supabase. `apps/worker` di laptop mendengarkan tabel tersebut secara *real-time* via koneksi keluar (*outbound WSS*), langsung mengeksekusinya, dan memancarkan hasilnya kembali ke Web sekaligus Telegram.
-2. **Pola *Unified Command Dispatcher* (Anti Duplikasi Logika)**: Telegram dan Web hanya bertindak sebagai *Channel Adapter* tipis. Keduanya memanggil fungsi bisnis yang 100% sama (`createTask`, `approvePlan`, `revisePlan`, `mergeBranch`, `rollbackBranch`), sehingga tidak pernah ada perbedaan perilaku antara klik di Web vs klik di Telegram.
-3. **Satu Bahasa (100% TypeScript) & Siap Cloud 24/7**: Seluruh *packages*, Bot, Orchestrator, dan Game 2D memakai TypeScript. Saat nanti ingin jalan tanpa laptop, cukup ubah `WORKER_MODE=CLOUD_GIT` dan jalankan `apps/worker` di Railway/VPS.
+
+1. **Perintah dari Web Vercel ke Laptop Tanpa _Port-Forwarding / Ngrok_**: Saat kamu mengetik perintah atau menekan tombol _Approve/Merge_ di Web (`apps/web`), aplikasi menulis ke tabel antrean **`task_commands`** di Supabase. `apps/worker` di laptop mendengarkan tabel tersebut secara _real-time_ via koneksi keluar (_outbound WSS_), langsung mengeksekusinya, dan memancarkan hasilnya kembali ke Web sekaligus Telegram.
+2. **Pola _Unified Command Dispatcher_ (Anti Duplikasi Logika)**: Telegram dan Web hanya bertindak sebagai _Channel Adapter_ tipis. Keduanya memanggil fungsi bisnis yang 100% sama (`createTask`, `approvePlan`, `revisePlan`, `mergeBranch`, `rollbackBranch`), sehingga tidak pernah ada perbedaan perilaku antara klik di Web vs klik di Telegram.
+3. **Satu Bahasa (100% TypeScript) & Siap Cloud 24/7**: Seluruh _packages_, Bot, Orchestrator, dan Game 2D memakai TypeScript. Saat nanti ingin jalan tanpa laptop, cukup ubah `WORKER_MODE=CLOUD_GIT` dan jalankan `apps/worker` di Railway/VPS.
 
 ---
 
@@ -73,27 +76,33 @@ Arsitektur dirancang **Modular & Dual-Mode**:
 
 ### 3.1 Daftar Karyawan AI (MVP: 1 Manager + 3 Spesialis)
 
-| ID Agent | Nama & Role | Tanggung Jawab Utama | Default Model (Gemini-First) | Slot Ekspansi Masa Depan |
-|---|---|---|---|---|
-| `manager` | **Aria — Manager / Tech Lead** | Menerima perintah dari **Web Console maupun Telegram**, membaca *Repo-Map* & *Project Memory*, menyusun rencana kerja (*Task Breakdown*), meminta *Approval*, membuat *Git branch*, membagi tugas, dan me-*review* hasil akhir. | `gemini-2.5-pro` (Reasoning & Planning tajam) | Claude Sonnet / OpenAI o-series |
-| `researcher` | **Rian — Researcher & Docs** | Mencari dokumentasi library terbaru via **Context7 MCP**, menganalisis struktur kode lama, memperbarui *Project Memory*, serta menulis dokumentasi / README / PRD. | `gemini-2.5-flash` (Konteks besar, cepat, super irit) | ChatGPT API / **DeepL API** (via Tool/MCP translasi) |
-| `frontend` | **Fira — UI & Frontend Dev** | Merancang komponen UI/UX modern (React, Next.js, TailwindCSS, grafik, animasi, responsivitas) dan mengedit kode *frontend* secara presisi. | `gemini-2.5-pro` atau `gemini-2.5-flash` | Figma MCP / `shadcn` MCP / UI Generator API |
-| `backend` | **Bima — Backend & System** | Membangun API route, controller, skema database/validasi, serta menjalankan pengecekan `tsc --noEmit` / `lint` / `test` di terminal lokal untuk memastikan bebas *error*. | `gemini-2.5-pro` (Akurasi logika & debugging tinggi) | Supabase MCP / Security Linter Tool |
+| ID Agent     | Nama & Role                    | Tanggung Jawab Utama                                                                                                                                                                                                            | Default Model (Gemini-First)                          | Slot Ekspansi Masa Depan                             |
+| ------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| `manager`    | **Aria — Manager / Tech Lead** | Menerima perintah dari **Web Console maupun Telegram**, membaca _Repo-Map_ & _Project Memory_, menyusun rencana kerja (_Task Breakdown_), meminta _Approval_, membuat _Git branch_, membagi tugas, dan me-_review_ hasil akhir. | `gemini-2.5-pro` (Reasoning & Planning tajam)         | Claude Sonnet / OpenAI o-series                      |
+| `researcher` | **Rian — Researcher & Docs**   | Mencari dokumentasi library terbaru via **Context7 MCP**, menganalisis struktur kode lama, memperbarui _Project Memory_, serta menulis dokumentasi / README / PRD.                                                              | `gemini-2.5-flash` (Konteks besar, cepat, super irit) | ChatGPT API / **DeepL API** (via Tool/MCP translasi) |
+| `frontend`   | **Fira — UI & Frontend Dev**   | Merancang komponen UI/UX modern (React, Next.js, TailwindCSS, grafik, animasi, responsivitas) dan mengedit kode _frontend_ secara presisi.                                                                                      | `gemini-2.5-pro` atau `gemini-2.5-flash`              | Figma MCP / `shadcn` MCP / UI Generator API          |
+| `backend`    | **Bima — Backend & System**    | Membangun API route, controller, skema database/validasi, serta menjalankan pengecekan `tsc --noEmit` / `lint` / `test` di terminal lokal untuk memastikan bebas _error_.                                                       | `gemini-2.5-pro` (Akurasi logika & debugging tinggi)  | Supabase MCP / Security Linter Tool                  |
 
 ### 3.2 Desain Konfigurasi Modular (`agents.config.ts`)
+
 Agar mudah mengganti AI per-agent tanpa membongkar sistem:
 
 ```typescript
 export interface AgentProfile {
-  id: 'manager' | 'researcher' | 'frontend' | 'backend';
+  id: "manager" | "researcher" | "frontend" | "backend";
   displayName: string;
   roleTitle: string;
-  provider: 'google' | 'openai' | 'anthropic' | 'custom';
+  provider: "google" | "openai" | "anthropic" | "custom";
   model: string;
   temperature: number;
   maxSteps: number;
   allowedMcpServers: string[];
-  externalTools?: ('deepl_translate' | 'web_search' | 'git_ops' | 'run_check')[];
+  externalTools?: (
+    | "deepl_translate"
+    | "web_search"
+    | "git_ops"
+    | "run_check"
+  )[];
   deskTile: { x: number; y: number }; // Koordinat meja di map Phaser 3
 }
 ```
@@ -104,44 +113,47 @@ export interface AgentProfile {
 
 Masalah terbesar sistem Multi-Agent adalah boros token karena setiap agent membaca ulang banyak file. Sistem ini menerapkan **5 Lapisan Penghemat Token**:
 
-| Lapis | Nama Teknik / Plugin GitHub | Cara Kerja | Estimasi Penghematan |
-|---|---|---|---|
-| **1** | **Project Memory Cache** (`Supabase` + `.ai-office/memory.md`) | Menyimpan ringkasan arsitektur project (tech stack, lokasi komponen penting, konvensi kode). Saat tugas baru masuk, Manager membaca ringkasan 500 kata ini, bukan memindai seluruh folder. | **70%–90%** pada sesi kedua dst. |
-| **2** | **Repo-Map Generator** (`repomix` / `web-tree-sitter`) | Menghasilkan peta struktur direktori & daftar nama fungsi/kelas (*signatures* saja tanpa isi kode) agar Manager tahu persis file mana yang relevan untuk ditugaskan. | **~80%** dibanding baca banyak file mentah. |
-| **3** | **Symbol-Level Editing MCP** (`oraios/serena` atau *Surgical Diff Tool*) | Agent mengambil dan mengedit **simbol/fungsi spesifik** (`find_symbol`, `read_lines`, `replace_symbol_body` / `apply_diff`) alih-alih membaca & menulis ulang 1 file 800 baris secara utuh. | **60%–85%** token *input & output* koding. |
-| **4** | **Context7 MCP** (`upstash/context7`) | Mengambil potongan dokumentasi resmi versi terbaru (Next.js, Tailwind, Phaser, Prisma, Supabase) langsung ke konteks `researcher` tanpa *browsing* halaman web penuh iklan/HTML kotor. | **~75%** token riset + cegah kode usang. |
-| **5** | **Approval Gate + Gemini Caching & Budget Cap** | AI **dilarang** mulai koding sebelum rencana disetujui oleh Boss (via **Web UI** atau **Telegram**). Dilengkapi *hard cap* batas token per-tugas (`MAX_TOKENS_PER_TASK`) agar tidak terjadi *infinite loop* antar-agent. | Mencegah **100%** pemborosan akibat salah paham instruksi. |
+| Lapis | Nama Teknik / Plugin GitHub                                              | Cara Kerja                                                                                                                                                                                                               | Estimasi Penghematan                                       |
+| ----- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| **1** | **Project Memory Cache** (`Supabase` + `.ai-office/memory.md`)           | Menyimpan ringkasan arsitektur project (tech stack, lokasi komponen penting, konvensi kode). Saat tugas baru masuk, Manager membaca ringkasan 500 kata ini, bukan memindai seluruh folder.                               | **70%–90%** pada sesi kedua dst.                           |
+| **2** | **Repo-Map Generator** (`repomix` / `web-tree-sitter`)                   | Menghasilkan peta struktur direktori & daftar nama fungsi/kelas (_signatures_ saja tanpa isi kode) agar Manager tahu persis file mana yang relevan untuk ditugaskan.                                                     | **~80%** dibanding baca banyak file mentah.                |
+| **3** | **Symbol-Level Editing MCP** (`oraios/serena` atau _Surgical Diff Tool_) | Agent mengambil dan mengedit **simbol/fungsi spesifik** (`find_symbol`, `read_lines`, `replace_symbol_body` / `apply_diff`) alih-alih membaca & menulis ulang 1 file 800 baris secara utuh.                              | **60%–85%** token _input & output_ koding.                 |
+| **4** | **Context7 MCP** (`upstash/context7`)                                    | Mengambil potongan dokumentasi resmi versi terbaru (Next.js, Tailwind, Phaser, Prisma, Supabase) langsung ke konteks `researcher` tanpa _browsing_ halaman web penuh iklan/HTML kotor.                                   | **~75%** token riset + cegah kode usang.                   |
+| **5** | **Approval Gate + Gemini Caching & Budget Cap**                          | AI **dilarang** mulai koding sebelum rencana disetujui oleh Boss (via **Web UI** atau **Telegram**). Dilengkapi _hard cap_ batas token per-tugas (`MAX_TOKENS_PER_TASK`) agar tidak terjadi _infinite loop_ antar-agent. | Mencegah **100%** pemborosan akibat salah paham instruksi. |
 
 ---
 
 ## 5. Fitur & Prioritas
 
 ### P0 — MVP (Wajib di Rilis Pertama - Local Worker Mode)
-| Fitur | Deskripsi |
-|---|---|
-| **Web Command Console (`apps/web`)** | Panel chat & kontrol langsung di samping/bawah Kantor 2D: *Project Switcher*, input instruksi ke Manager AI, kartu *Review & Edit Plan*, serta tombol aksi cepat (`Jalankan`, `Revisi`, `Merge`, `Rollback`, `Stop`). |
-| **Telegram Command Center (`grammY`)** | Autentikasi *Single Owner* (`TELEGRAM_ALLOWED_USER_ID`), perintah `/projects`, `/task <instruksi>`, `/status`, `/cancel`, serta tombol *inline* yang tersinkronisasi 2 arah dengan Web Console. |
-| **Cross-Channel Sync & Approval Flow** | Tugas yang dikirim lewat Web otomatis muncul juga notifikasinya di Telegram (dan sebaliknya). Klik tombol `[✅ Jalankan]` atau `[🔀 Merge]` di salah satu platform otomatis memperbarui status di platform lainnya. |
-| **Core Orchestrator (4 Agent)** | Siklus kerja Manager $\rightarrow$ Researcher/Frontend/Backend $\rightarrow$ Build/Typecheck Verifier $\rightarrow$ Final Summary menggunakan `@office/ai-core` (Vercel AI SDK). |
-| **Token-Saver Toolset** | Integrasi Repo-Map ringkas, Surgical File Reader/Editor (baca per baris/simbol), Context7 MCP, dan Project Memory otomatis. |
-| **2D Pixel Art Office (`Phaser 3`)** | Peta kantor 2D dengan ruang *Lounge*, *Meeting Room*, *Manager Room*, dan *3 Meja Spesialis*. Karakter bergerak mulus dengan *A* Pathfinding* (`easystarjs`) + indikator *Worker Online/Offline*. |
-| **Real-Time Sync (`Supabase Realtime`)** | Pergerakan karakter, *speech/status bubble* di atas kepala karakter, antrean *command*, dan indikator status kerja tersinkronisasi *real-time* antara Worker, Web UI, dan Telegram. |
-| **HUD Monitoring & Token Meter** | Panel samping di Web Next.js untuk melihat *Active Task*, *Live Activity Log* tiap agent, serta jumlah pemakaian token (*input/output/cached*) per tugas. |
+
+| Fitur                                    | Deskripsi                                                                                                                                                                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web Command Console (`apps/web`)**     | Panel chat & kontrol langsung di samping/bawah Kantor 2D: _Project Switcher_, input instruksi ke Manager AI, kartu _Review & Edit Plan_, serta tombol aksi cepat (`Jalankan`, `Revisi`, `Merge`, `Rollback`, `Stop`). |
+| **Telegram Command Center (`grammY`)**   | Autentikasi _Single Owner_ (`TELEGRAM_ALLOWED_USER_ID`), perintah `/projects`, `/task <instruksi>`, `/status`, `/cancel`, serta tombol _inline_ yang tersinkronisasi 2 arah dengan Web Console.                       |
+| **Cross-Channel Sync & Approval Flow**   | Tugas yang dikirim lewat Web otomatis muncul juga notifikasinya di Telegram (dan sebaliknya). Klik tombol `[✅ Jalankan]` atau `[🔀 Merge]` di salah satu platform otomatis memperbarui status di platform lainnya.   |
+| **Core Orchestrator (4 Agent)**          | Siklus kerja Manager $\rightarrow$ Researcher/Frontend/Backend $\rightarrow$ Build/Typecheck Verifier $\rightarrow$ Final Summary menggunakan `@office/ai-core` (Vercel AI SDK).                                      |
+| **Token-Saver Toolset**                  | Integrasi Repo-Map ringkas, Surgical File Reader/Editor (baca per baris/simbol), Context7 MCP, dan Project Memory otomatis.                                                                                           |
+| **2D Pixel Art Office (`Phaser 3`)**     | Peta kantor 2D dengan ruang _Lounge_, _Meeting Room_, _Manager Room_, dan _3 Meja Spesialis_. Karakter bergerak mulus dengan _A_ Pathfinding* (`easystarjs`) + indikator *Worker Online/Offline\*.                    |
+| **Real-Time Sync (`Supabase Realtime`)** | Pergerakan karakter, _speech/status bubble_ di atas kepala karakter, antrean _command_, dan indikator status kerja tersinkronisasi _real-time_ antara Worker, Web UI, dan Telegram.                                   |
+| **HUD Monitoring & Token Meter**         | Panel samping di Web Next.js untuk melihat _Active Task_, _Live Activity Log_ tiap agent, serta jumlah pemakaian token (_input/output/cached_) per tugas.                                                             |
 
 ### P1 — Post-MVP (Pengayaan Fitur & Multi-AI)
-| Fitur | Deskripsi |
-|---|---|
-| **Multi-Provider Plug-in UI** | Pengaturan di Web Dashboard untuk mengganti model per-agent (misal mengaktifkan DeepL API untuk `researcher` atau OpenAI/Claude untuk agent tertentu). |
-| **Interactive Character Click** | Klik karakter pixel di Phaser 3 untuk membuka *drawer* berisi *thought process*, file yang sedang dibuka, dan *diff* kodingan *live* dari karyawan tersebut. |
-| **Visual Diff Viewer di Web** | Melihat perbandingan perubahan kode (*Before vs After*) langsung di dashboard web sebelum menekan tombol *Merge* di Telegram. |
-| **Voice Command Telegram** | Kirim *Voice Note* di Telegram $\rightarrow$ ditranskripsi otomatis oleh Gemini Audio $\rightarrow$ menjadi tiket kerja untuk Manager AI. |
+
+| Fitur                           | Deskripsi                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Multi-Provider Plug-in UI**   | Pengaturan di Web Dashboard untuk mengganti model per-agent (misal mengaktifkan DeepL API untuk `researcher` atau OpenAI/Claude untuk agent tertentu).       |
+| **Interactive Character Click** | Klik karakter pixel di Phaser 3 untuk membuka _drawer_ berisi _thought process_, file yang sedang dibuka, dan _diff_ kodingan _live_ dari karyawan tersebut. |
+| **Visual Diff Viewer di Web**   | Melihat perbandingan perubahan kode (_Before vs After_) langsung di dashboard web sebelum menekan tombol _Merge_ di Telegram.                                |
+| **Voice Command Telegram**      | Kirim _Voice Note_ di Telegram $\rightarrow$ ditranskripsi otomatis oleh Gemini Audio $\rightarrow$ menjadi tiket kerja untuk Manager AI.                    |
 
 ### P2 — Cloud 24/7 & Ekspansi Tim
-| Fitur | Deskripsi |
-|---|---|
-| **`CLOUD_GIT_MODE` Worker** | Menjalankan Worker di Railway/VPS 24 jam tanpa laptop; otomatis `git clone`, buat *branch*, dan buka *GitHub Pull Request*. |
-| **Hire New Agent (Custom Staff)** | Menambah karyawan spesialis baru di kantor (misal: *QA Tester Agent* dengan Playwright MCP, atau *Security Auditor Agent*). |
-| **Day/Night Cycle & Office Sound** | Efek visual siang/malam di kantor 2D sesuai jam lokal + efek suara retro opsional saat tugas selesai. |
+
+| Fitur                              | Deskripsi                                                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **`CLOUD_GIT_MODE` Worker**        | Menjalankan Worker di Railway/VPS 24 jam tanpa laptop; otomatis `git clone`, buat _branch_, dan buka _GitHub Pull Request_. |
+| **Hire New Agent (Custom Staff)**  | Menambah karyawan spesialis baru di kantor (misal: _QA Tester Agent_ dengan Playwright MCP, atau _Security Auditor Agent_). |
+| **Day/Night Cycle & Office Sound** | Efek visual siang/malam di kantor 2D sesuai jam lokal + efek suara retro opsional saat tugas selesai.                       |
 
 ---
 
@@ -191,18 +203,20 @@ sequenceDiagram
 ```
 
 ### Guardrails Keamanan Lokal & Sinkronisasi 2 Jalur
+
 1. **Dual-Channel Auth Lock**:
    - Jalur **Telegram** dikunci dengan whitelist `TELEGRAM_ALLOWED_USER_ID`.
    - Jalur **Web Console** dikunci dengan **Supabase Auth + Row-Level Security (RLS)** dimana hanya `owner_id` yang bisa melakukan `INSERT` ke tabel `task_commands`.
 2. **Idempotent Command Queue (Anti Bentrok Klik Ganda)**: Jika Boss menekan `[✅ Jalankan]` di Web lalu tidak sengaja menekannya lagi di Telegram, `CommandDispatcher` memvalidasi status `tasks` saat ini sehingga perintah kedua otomatis diabaikan dengan aman.
-3. **Worker Heartbeat Indicator**: `apps/worker` mengirim sinyal *Presence* ke Supabase Realtime. Di pojok atas Web Kantor 2D terdapat indikator **`🟢 Laptop Worker: Online`** atau **`⚪ Laptop Worker: Offline (Queued)`** sehingga Boss selalu tahu apakah mesin lokal sedang menyala.
-4. **Workspace Sandbox & Git Dirty-State Protection**: File editor memvalidasi `path.resolve()` agar AI **hanya** menyentuh folder `D:\Project Experiment\<project-pilihan>` di dalam *branch* `ai/task-*`, serta menolak perintah terminal destruktif.
+3. **Worker Heartbeat Indicator**: `apps/worker` mengirim sinyal _Presence_ ke Supabase Realtime. Di pojok atas Web Kantor 2D terdapat indikator **`🟢 Laptop Worker: Online`** atau **`⚪ Laptop Worker: Offline (Queued)`** sehingga Boss selalu tahu apakah mesin lokal sedang menyala.
+4. **Workspace Sandbox & Git Dirty-State Protection**: File editor memvalidasi `path.resolve()` agar AI **hanya** menyentuh folder `D:\Project Experiment\<project-pilihan>` di dalam _branch_ `ai/task-*`, serta menolak perintah terminal destruktif.
 
 ---
 
 ## 7. Desain Kantor 2D Pixel Art (Next.js + Phaser 3)
 
 ### 7.1 Tata Letak Ruangan (Tilemap 32x32 px)
+
 ```
 ┌───────────────────────────┬───────────────────────────┬────────────────────┐
 │  ☕ LOUNGE / BREAK ROOM   │    📋 MEETING ROOM        │  👔 MANAGER ROOM   │
@@ -220,30 +234,33 @@ sequenceDiagram
 ```
 
 ### 7.2 State Machine Karakter di Phaser 3
-Setiap sprite karyawan memiliki 6 *state* visual:
-- `IDLE`: Berada di *Lounge* (minum kopi / duduk di sofa / jalan santai).
-- `WALKING`: Berjalan mengikuti rute *EasyStar.js* menuju lokasi tujuan.
-- `BRIEFING`: Duduk/berdiri mengelilingi meja *Meeting Room* bersama Manager.
-- `WORKING`: Duduk menghadap komputer di meja masing-masing + animasi mengetik + *speech bubble* ikon (`🔍 Searching docs`, `✏️ Editing Page.tsx`, `⚙️ Checking types`).
-- `ERROR_FIXING`: Muncul ikon tanda seru kuning/merah di atas kepala saat memperbaiki *error build*.
-- `CELEBRATING`: Ikon centang hijau `✅` sesaat setelah tugas tuntas sebelum kembali ke *Lounge*.
+
+Setiap sprite karyawan memiliki 6 _state_ visual:
+
+- `IDLE`: Berada di _Lounge_ (minum kopi / duduk di sofa / jalan santai).
+- `WALKING`: Berjalan mengikuti rute _EasyStar.js_ menuju lokasi tujuan.
+- `BRIEFING`: Duduk/berdiri mengelilingi meja _Meeting Room_ bersama Manager.
+- `WORKING`: Duduk menghadap komputer di meja masing-masing + animasi mengetik + _speech bubble_ ikon (`🔍 Searching docs`, `✏️ Editing Page.tsx`, `⚙️ Checking types`).
+- `ERROR_FIXING`: Muncul ikon tanda seru kuning/merah di atas kepala saat memperbaiki _error build_.
+- `CELEBRATING`: Ikon centang hijau `✅` sesaat setelah tugas tuntas sebelum kembali ke _Lounge_.
 
 ### 7.3 Kontrak Event Supabase Realtime (`office:events`)
+
 Payload ringan yang dikirim `apps/worker` ke `apps/web`:
 
 ```typescript
 export type OfficeRealtimeEvent =
   | {
-      type: 'AGENT_STATE_CHANGED';
+      type: "AGENT_STATE_CHANGED";
       taskId: string;
-      agentId: 'manager' | 'researcher' | 'frontend' | 'backend';
-      state: 'IDLE' | 'BRIEFING' | 'WORKING' | 'ERROR_FIXING' | 'CELEBRATING';
-      targetZone: 'lounge' | 'meeting' | 'desk' | 'server_rack';
+      agentId: "manager" | "researcher" | "frontend" | "backend";
+      state: "IDLE" | "BRIEFING" | "WORKING" | "ERROR_FIXING" | "CELEBRATING";
+      targetZone: "lounge" | "meeting" | "desk" | "server_rack";
       bubbleText?: string; // Contoh: "Editing PdmBarChart.tsx (L40-L72)"
       timestamp: string;
     }
   | {
-      type: 'TOKEN_UPDATED';
+      type: "TOKEN_UPDATED";
       taskId: string;
       agentId: string;
       inputTokens: number;
@@ -251,9 +268,16 @@ export type OfficeRealtimeEvent =
       cachedTokens: number;
     }
   | {
-      type: 'TASK_STATUS_CHANGED';
+      type: "TASK_STATUS_CHANGED";
       taskId: string;
-      status: 'PLANNING' | 'WAITING_APPROVAL' | 'IN_PROGRESS' | 'VERIFYING' | 'REVIEW_READY' | 'COMPLETED' | 'CANCELLED';
+      status:
+        | "PLANNING"
+        | "WAITING_APPROVAL"
+        | "IN_PROGRESS"
+        | "VERIFYING"
+        | "REVIEW_READY"
+        | "COMPLETED"
+        | "CANCELLED";
       summary?: string;
     };
 ```
@@ -262,7 +286,7 @@ export type OfficeRealtimeEvent =
 
 ## 8. Skema Cloud Database (Supabase PostgreSQL)
 
-Mengikuti *best practices* PostgreSQL & Supabase (`timestamptz`, `text`, indeks pada semua *Foreign Key*, dan *Row-Level Security* aktif):
+Mengikuti _best practices_ PostgreSQL & Supabase (`timestamptz`, `text`, indeks pada semua _Foreign Key_, dan _Row-Level Security_ aktif):
 
 ```sql
 -- Aktifkan ekstensi vector untuk ekspansi pencarian memori semantik (opsional P1)
@@ -468,14 +492,15 @@ create policy "Owner manage project_memories"
     )
   );
 ```
+
 > **Mengapa menggunakan pola `task_commands` Queue?**  
-> Web UI tidak langsung mengubah `tasks.status` secara mentah, melainkan mengirim *intent/command* (`INSERT` ke `task_commands`). Dengan begitu, **Local Worker tetap menjadi satu-satunya pengeksekusi status & operasi Git**, mencegah konflik data apabila tombol di Web dan Telegram ditekan bersamaan.
+> Web UI tidak langsung mengubah `tasks.status` secara mentah, melainkan mengirim _intent/command_ (`INSERT` ke `task_commands`). Dengan begitu, **Local Worker tetap menjadi satu-satunya pengeksekusi status & operasi Git**, mencegah konflik data apabila tombol di Web dan Telegram ditekan bersamaan.
 
 ---
 
 ## 9. Struktur Monorepo Modular & High-Maintainability (`D:\Project Experiment\AI-Pixel-Office`)
 
-Struktur dirancang mengikuti prinsip **DRY (*Don't Repeat Yourself*)**, **Clean Architecture**, dan **Package-by-Capability** menggunakan `pnpm workspaces` + `Turborepo`.  
+Struktur dirancang mengikuti prinsip **DRY (_Don't Repeat Yourself_)**, **Clean Architecture**, dan **Package-by-Capability** menggunakan `pnpm workspaces` + `Turborepo`.  
 Semua logika yang berpotensi dipakai ulang (kontrak tipe, query database, mesin agent AI, alat manipulasi kode, hingga komponen UI dasar) **dipisahkan ke dalam `packages/*`**, sehingga `apps/worker` dan `apps/web` tetap ramping dan mudah dirawat.
 
 ### 9.1 Pohon Direktori Lengkap
@@ -621,21 +646,22 @@ AI-Pixel-Office/
 
 ### 9.2 Panduan Maintainability: Cara Menambah Fitur Baru Tanpa Menulis Ulang Kode
 
-Dengan pemisahan *package* di atas, setiap kali ada penambahan fitur atau perubahan teknologi di masa depan, kamu cukup menyentuh **1 lokasi spesifik**:
+Dengan pemisahan _package_ di atas, setiap kali ada penambahan fitur atau perubahan teknologi di masa depan, kamu cukup menyentuh **1 lokasi spesifik**:
 
-| Skenario Perubahan / Fitur Baru | File yang Ditambah / Diubah | Kode yang Otomatis Dipakai Ulang (0% Tulis Ulang) |
-|---|---|---|
-| **Menambah Karyawan AI ke-5** (misal: *QA Tester Agent*) | Tambah profil di `@office/contracts` + buat 1 file `qa.agent.ts` turunan `BaseAgent` di `apps/worker/src/agents/`. | Logging token, koneksi MCP, *pathfinding* karakter Phaser (`BaseCharacterSprite`), *speech bubble*, dan tampilan di Web/Telegram otomatis mendukung karakter ke-5! |
-| **Mengganti / Menambah Provider AI** (misal: pasang DeepL atau Claude) | Daftarkan adapter di `ProviderRegistry.ts` (`@office/ai-core`) atau buat 1 tool via `defineTool()`. | Seluruh alur *orchestrator*, sistem *approval*, penghitung token, dan UI sama sekali tidak berubah. |
-| **Menambah Jalur Perintah Baru** (misal: Discord Bot / WhatsApp / CLI) | Buat 1 folder adapter baru di `apps/worker/src/channels/` yang memanggil `commands.repo.enqueueCommand()`. | `CommandDispatcher`, `TaskWorkflowRunner`, keamanan Git, dan sinkronisasi ke Kantor 2D dipakai ulang 100%. |
-| **Mengubah Struktur Tabel / Query Supabase** | Ubah 1 fungsi di `@office/database/src/repositories/*.repo.ts`. | Baik `apps/web` maupun `apps/worker` langsung mendapatkan perubahan tipe & logika tanpa berburu query yang tercecer di komponen UI. |
-| **Membuat Halaman Baru di Web** (misal: halaman `/history` atau `/settings`) | Rakit komponen dari `@office/ui` (`StatusPill`, `TokenMeterBar`, `CodeDiffViewer`) + hook `useOfficeCommand`. | Tidak perlu membuat ulang komponen tombol, kartu *plan*, pemformat angka token, maupun logika pemanggilan Supabase. |
+| Skenario Perubahan / Fitur Baru                                              | File yang Ditambah / Diubah                                                                                        | Kode yang Otomatis Dipakai Ulang (0% Tulis Ulang)                                                                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Menambah Karyawan AI ke-5** (misal: _QA Tester Agent_)                     | Tambah profil di `@office/contracts` + buat 1 file `qa.agent.ts` turunan `BaseAgent` di `apps/worker/src/agents/`. | Logging token, koneksi MCP, _pathfinding_ karakter Phaser (`BaseCharacterSprite`), _speech bubble_, dan tampilan di Web/Telegram otomatis mendukung karakter ke-5! |
+| **Mengganti / Menambah Provider AI** (misal: pasang DeepL atau Claude)       | Daftarkan adapter di `ProviderRegistry.ts` (`@office/ai-core`) atau buat 1 tool via `defineTool()`.                | Seluruh alur _orchestrator_, sistem _approval_, penghitung token, dan UI sama sekali tidak berubah.                                                                |
+| **Menambah Jalur Perintah Baru** (misal: Discord Bot / WhatsApp / CLI)       | Buat 1 folder adapter baru di `apps/worker/src/channels/` yang memanggil `commands.repo.enqueueCommand()`.         | `CommandDispatcher`, `TaskWorkflowRunner`, keamanan Git, dan sinkronisasi ke Kantor 2D dipakai ulang 100%.                                                         |
+| **Mengubah Struktur Tabel / Query Supabase**                                 | Ubah 1 fungsi di `@office/database/src/repositories/*.repo.ts`.                                                    | Baik `apps/web` maupun `apps/worker` langsung mendapatkan perubahan tipe & logika tanpa berburu query yang tercecer di komponen UI.                                |
+| **Membuat Halaman Baru di Web** (misal: halaman `/history` atau `/settings`) | Rakit komponen dari `@office/ui` (`StatusPill`, `TokenMeterBar`, `CodeDiffViewer`) + hook `useOfficeCommand`.      | Tidak perlu membuat ulang komponen tombol, kartu _plan_, pemformat angka token, maupun logika pemanggilan Supabase.                                                |
 
 ---
 
 ## 10. Konfigurasi Environment & MCP
 
 ### 10.1 Worker Environment (`apps/worker/.env.example`)
+
 ```env
 # --- MODE EKSEKUSI ---
 WORKER_MODE="LOCAL"
@@ -663,12 +689,14 @@ ENABLE_SERENA_LSP_MCP="false" # Default fallback ke @office/workspace-tools Surg
 ```
 
 ### 10.2 Web Office Environment (`apps/web/.env.example`)
+
 ```env
 NEXT_PUBLIC_SUPABASE_URL="https://xxxx.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbG..."
 ```
 
 ### Konfigurasi MCP (`mcp.config.json` di `apps/worker`)
+
 ```json
 {
   "mcpServers": {
@@ -678,13 +706,18 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbG..."
     },
     "serena": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/oraios/serena", "serena-mcp-server"],
+      "args": [
+        "--from",
+        "git+https://github.com/oraios/serena",
+        "serena-mcp-server"
+      ],
       "enabled": false
     }
   }
 }
 ```
-> **Catatan Praktis**: Di dalam `apps/worker`, kita menyediakan **`surgicalFs.ts` + `repoMap.ts` bawaan (100% native TypeScript)** sehingga fitur hemat token (*baca rentang baris, cari simbol, edit diff, dan peta struktur repo*) **langsung jalan sejak hari pertama** tanpa instalasi berat, dan bisa mengaktifkan **Serena LSP MCP** untuk navigasi simbol tingkat lanjut.
+
+> **Catatan Praktis**: Di dalam `apps/worker`, kita menyediakan **`surgicalFs.ts` + `repoMap.ts` bawaan (100% native TypeScript)** sehingga fitur hemat token (_baca rentang baris, cari simbol, edit diff, dan peta struktur repo_) **langsung jalan sejak hari pertama** tanpa instalasi berat, dan bisa mengaktifkan **Serena LSP MCP** untuk navigasi simbol tingkat lanjut.
 
 ---
 
@@ -694,26 +727,26 @@ Agar pembangunan terukur, modular, dan bisa langsung diuji coba di setiap tahap:
 
 - **✅ Phase 1 — Clean Monorepo Foundation & Database Layer (Selesai)**
   - Inisialisasi `npm workspaces` di `D:\Project Experiment\AI-Pixel-Office` beserta 5 reusable packages (`@office/contracts`, `@office/database`, `@office/ai-core`, `@office/workspace-tools`, `@office/ui`).
-  - Migrasi SQL, *Grants*, *Realtime Publication*, & RLS (termasuk tabel antrean `task_commands`) diterapkan ke **Supabase (`supabase-aiOffice`)** serta *seed* project lokal (`CMMS`, `Inspeksi System`, `Production System`, `🧪 Sandbox Uji Coba`).
+  - Migrasi SQL, _Grants_, _Realtime Publication_, & RLS (termasuk tabel antrean `task_commands`) diterapkan ke **Supabase (`supabase-aiOffice`)** serta _seed_ project lokal (`CMMS`, `Inspeksi System`, `Production System`, `🧪 Sandbox Uji Coba`).
 - **✅ Phase 2 — Unified Command Bus, Git Sandbox, & Dual Channels (Selesai)**
   - `@office/workspace-tools` (`PathSandbox`, `GitBranchService`, `SurgicalEditor`, `RepoMapBuilder`, `SafeCommandExecutor`).
   - `CommandDispatcher` & `NotificationHub` di `apps/worker` beserta 2 adapter sinkron 2 arah: **`WebQueueSubscriber`** dan **`TelegramAdapter`** (`grammY` — `@IndividualAgent_Bot`).
 - **✅ Phase 3 (3A, 3B, 3C) — Multi-Agent AI Core, Surgical Tools, & Context7 MCP (Selesai)**
-  - **3A:** `AriaManagerAgent` (`gemini-2.5-flash`), *structured planning*, *Token Meter Live*, tombol `+ Project Baru`.
-  - **3B:** 3 Spesialis AI (`Rian`, `Fira`, `Bima`) + *role-scoped surgical workspace tools* + `ai@5` / `@ai-sdk/google@2` (dukungan *native* Gemini 2.5 `thoughtSignature`) + *auto-commit* di *safety branch* `ai/task-*`.
-  - **3C:** Real `McpManager` (**Context7 MCP** *lazy-connect* + slot **Serena LSP MCP**), `AutoMemoryUpdater` pasca-*merge* (0 token tambahan), tool `save_project_memory`, dan modal **`🧠 Project Memory`** di Web UI.
+  - **3A:** `AriaManagerAgent` (`gemini-2.5-flash`), _structured planning_, _Token Meter Live_, tombol `+ Project Baru`.
+  - **3B:** 3 Spesialis AI (`Rian`, `Fira`, `Bima`) + _role-scoped surgical workspace tools_ + `ai@5` / `@ai-sdk/google@2` (dukungan _native_ Gemini 2.5 `thoughtSignature`) + _auto-commit_ di _safety branch_ `ai/task-*`.
+  - **3C:** Real `McpManager` (**Context7 MCP** _lazy-connect_ + slot **Serena LSP MCP**), `AutoMemoryUpdater` pasca-_merge_ (0 token tambahan), tool `save_project_memory`, dan modal **`🧠 Project Memory`** di Web UI.
 - **✅ Phase 4 (4A, 4B, 4C) — Kantor 2D Pixel Art Phaser 3 & Production Build (Selesai)**
-  - **4A:** Peta kantor 2D pixel art 24×15 (6 ruangan) dengan *procedural textures* & wrapper *SSR-safe* `OfficeCanvasLoader`.
-  - **4B:** `BaseCharacterSprite` reusable + `EasyStar.js` A* Pathfinding + *Speech Bubbles* + tombol **`🎮 Tes Animasi (0 Token)`** + sinkronisasi *live*.
-  - **4C:** Klik karakter $\rightarrow$ `AgentInspectorDrawer` (*Activity Log* & token detail), lampu *Server Rack* reaktif, `audio: { noAudio: true, disableWebAudio: true }`, serta verifikasi `next build` siap *deploy* Vercel.
+  - **4A:** Peta kantor 2D pixel art 24×15 (6 ruangan) dengan _procedural textures_ & wrapper _SSR-safe_ `OfficeCanvasLoader`.
+  - **4B:** `BaseCharacterSprite` reusable + `EasyStar.js` A* Pathfinding + *Speech Bubbles* + tombol **`🎮 Tes Animasi (0 Token)`** + sinkronisasi *live\*.
+  - **4C:** Klik karakter $\rightarrow$ `AgentInspectorDrawer` (_Activity Log_ & token detail), lampu _Server Rack_ reaktif, `audio: { noAudio: true, disableWebAudio: true }`, serta verifikasi `next build` siap _deploy_ Vercel.
 - **⏳ Phase 5 — Post-MVP Expansion & Polish (Opsional / P1–P2)**
   - **Phase 5A — Visual Code Diff Viewer di Web Dashboard (P1 • 0 Token Tambahan):**
     - Worker menyimpan output `git diff` ke database/storage saat status `REVIEW_READY`.
-    - Tombol **`👁️ Lihat Diff Kode`** di Web Console menampilkan perbandingan baris *Before vs After* (hijau `+` / merah `-`) agar Boss bisa me-*review* perubahan kode langsung dari browser/HP sebelum klik `[🔀 Merge]` atau `[⏪ Rollback]`.
+    - Tombol **`👁️ Lihat Diff Kode`** di Web Console menampilkan perbandingan baris _Before vs After_ (hijau `+` / merah `-`) agar Boss bisa me-_review_ perubahan kode langsung dari browser/HP sebelum klik `[🔀 Merge]` atau `[⏪ Rollback]`.
   - **Phase 5B — Perintah Voice Note via Telegram (P1 • Hemat Token Audio):**
-    - Mendukung pesan suara (*Voice Note*) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mengunduh audio pendek dan mentranskripsinya dengan **Gemini Multimodal Audio** lalu langsung meneruskannya ke `CommandDispatcher`.
+    - Mendukung pesan suara (_Voice Note_) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mengunduh audio pendek dan mentranskripsinya dengan **Gemini Multimodal Audio** lalu langsung meneruskannya ke `CommandDispatcher`.
   - **Phase 5C — Multi-Provider & Staff Settings Panel di Web UI (P1):**
-    - Halaman/modal **⚙️ Staff & Model Settings** untuk mengubah model per-agent secara *live* (`gemini-2.5-flash` $\leftrightarrow$ `gemini-2.5-pro`), memasang provider/tool eksternal (**OpenAI/ChatGPT**, **DeepL API** untuk dokumentasi/translasi, **Claude**), atau merekrut karyawan ke-5 (misal *QA Tester Agent*).
+    - Halaman/modal **⚙️ Staff & Model Settings** untuk mengubah model per-agent secara _live_ (`gemini-2.5-flash` $\leftrightarrow$ `gemini-2.5-pro`), memasang provider/tool eksternal (**OpenAI/ChatGPT**, **DeepL API** untuk dokumentasi/translasi, **Claude**), atau merekrut karyawan ke-5 (misal _QA Tester Agent_).
   - **Phase 5D — `CLOUD_GIT_MODE` Worker 24/7 Tanpa Menyalakan Laptop (P2):**
     - Menjalankan `apps/worker` di **Railway / Fly.io / VPS** dengan mode `WORKER_MODE="CLOUD_GIT"`: otomatis `git clone/pull` dari **GitHub Private Repo**, bekerja di branch `ai/task-*`, lalu **`git push` & membuka Pull Request (PR)** otomatis di GitHub.
 
@@ -721,48 +754,51 @@ Agar pembangunan terukur, modular, dan bisa langsung diuji coba di setiap tahap:
 
 ## 12. Mitigasi Risiko
 
-| Potensi Risiko | Mitigasi Teknis di Arsitektur Ini |
-|---|---|
-| **AI terjebak *loop* debat & menghabiskan kuota token Gemini** | Batas keras `maxSteps` per agent (misal 8 langkah) + `MAX_TOKENS_PER_TASK` di `tokenBudget.ts`. Jika melewati batas, Worker otomatis *pause* dan melapor ke Telegram. |
-| **AI merusak kodingan yang sedang dikerjakan manual di VS Code** | `GitBranchService` selalu memeriksa `git status` terlebih dahulu dan hanya bekerja di *branch* baru `ai/task-<id>`. Kode utama tidak pernah tersentuh sebelum kamu klik `[🔀 Merge]` di **Web Console** maupun **Telegram**. |
-| **Bentrok aksi ganda (klik tombol di Web & Telegram bersamaan)** | Semua aksi melewati antrean `task_commands` dan divalidasi secara *idempotent* oleh `CommandDispatcher` di Worker; aksi duplikat pada status yang sudah berubah otomatis ditolak dengan aman. |
-| **Rate Limit pada Gemini API (terutama jika memakai Free Tier)** | Antrean eksekusi berurutan (*sequential/controlled concurrency*) dengan *exponential backoff* otomatis, serta memprioritaskan `gemini-2.5-flash` untuk tugas selain arsitektur berat. |
-| **Phaser 3 error `window is not defined` di Next.js SSR** | Komponen `PhaserCanvas.tsx` di-load menggunakan `next/dynamic` dengan `{ ssr: false }` dan berkomunikasi dengan React melalui *Event Bus* bersih. |
-| **Orang asing mencoba chat ke Bot Telegram kamu** | Middleware paling awal di `grammY` mengecek `ctx.from?.id === Number(env.TELEGRAM_ALLOWED_USER_ID)`; selain ID kamu akan langsung diabaikan tanpa memanggil AI sama sekali. |
+| Potensi Risiko                                                   | Mitigasi Teknis di Arsitektur Ini                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AI terjebak _loop_ debat & menghabiskan kuota token Gemini**   | Batas keras `maxSteps` per agent (misal 8 langkah) + `MAX_TOKENS_PER_TASK` di `tokenBudget.ts`. Jika melewati batas, Worker otomatis _pause_ dan melapor ke Telegram.                                                        |
+| **AI merusak kodingan yang sedang dikerjakan manual di VS Code** | `GitBranchService` selalu memeriksa `git status` terlebih dahulu dan hanya bekerja di _branch_ baru `ai/task-<id>`. Kode utama tidak pernah tersentuh sebelum kamu klik `[🔀 Merge]` di **Web Console** maupun **Telegram**. |
+| **Bentrok aksi ganda (klik tombol di Web & Telegram bersamaan)** | Semua aksi melewati antrean `task_commands` dan divalidasi secara _idempotent_ oleh `CommandDispatcher` di Worker; aksi duplikat pada status yang sudah berubah otomatis ditolak dengan aman.                                |
+| **Rate Limit pada Gemini API (terutama jika memakai Free Tier)** | Antrean eksekusi berurutan (_sequential/controlled concurrency_) dengan _exponential backoff_ otomatis, serta memprioritaskan `gemini-2.5-flash` untuk tugas selain arsitektur berat.                                        |
+| **Phaser 3 error `window is not defined` di Next.js SSR**        | Komponen `PhaserCanvas.tsx` di-load menggunakan `next/dynamic` dengan `{ ssr: false }` dan berkomunikasi dengan React melalui _Event Bus_ bersih.                                                                            |
+| **Orang asing mencoba chat ke Bot Telegram kamu**                | Middleware paling awal di `grammY` mengecek `ctx.from?.id === Number(env.TELEGRAM_ALLOWED_USER_ID)`; selain ID kamu akan langsung diabaikan tanpa memanggil AI sama sekali.                                                  |
 
 ---
 
 ## 13. Update & Future Expansion Catalog (Panggil Berdasarkan Nomor Phase)
 
-Bagian ini menyimpan seluruh rencana pembaruan ke depan beserta arsitektur solusinya. Kapan pun ingin menerapkan salah satu pembaruan di bawah, cukup sebutkan **kode Phase-nya** (misal: *"Eksekusi Phase 5A"* atau *"Eksekusi Phase 6B"*).
+Bagian ini menyimpan seluruh rencana pembaruan ke depan beserta arsitektur solusinya. Kapan pun ingin menerapkan salah satu pembaruan di bawah, cukup sebutkan **kode Phase-nya** (misal: _"Eksekusi Phase 5A"_ atau _"Eksekusi Phase 6B"_).
 
 > **Catatan Fitur Terbaru yang Sudah Aktif (Phase 4C+):**
+>
 > - ✅ **Touchpad Pinch/Scroll Zoom In/Out (100%–250%) + Drag-to-Pan + Tombol `− | 100% | +`** pada Kantor 2D Pixel Art (`OfficeScene.ts` & `OfficeCanvas.tsx`).
 
 ### Katalog Pembaruan Siap Eksekusi
 
-| Kode Phase | Nama Pembaruan | Ringkasan Solusi & Manfaat | Dampak Token / Biaya |
-|---|---|---|---|
-| **✅ Phase 5A** | **Visual Code Diff Viewer di Web *(Selesai)*** | Worker menyimpan `git diff` saat `REVIEW_READY`. Di Web Dashboard muncul tombol **`👁️ Lihat Diff Kode`** dengan tampilan baris hijau (`+`) & merah (`-`) untuk *review* dari HP/browser sebelum *Merge* atau *Rollback*. | **0 token Gemini** (murni `git diff` lokal) |
-| **Phase 5B** | **Perintah Voice Note Telegram** | Kirim pesan suara (*Voice Note*) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mentranskripsi audio dengan **Gemini Multimodal Audio** lalu meneruskannya ke `CommandDispatcher` seperti perintah teks. | Sangat irit (~300–500 token per rekaman 15 dtk) |
-| **Phase 5C** | **Panel Settings Multi-AI & Rekrut Staff di Web UI** | Menu **⚙️ Staff & Model Settings** di Web untuk ganti model per-agent secara *live* (`gemini-2.5-flash` $\leftrightarrow$ `gemini-2.5-pro`), memasang provider/tool eksternal (**OpenAI/ChatGPT**, **DeepL API**, **Claude**), atau menambah karyawan ke-5 (misal *QA Tester Agent*). | Membantu mengontrol biaya & kualitas per peran |
-| **Phase 5D** | **`CLOUD_GIT_MODE` Worker 24/7 (Tanpa Laptop)** | Menjalankan `apps/worker` di **Railway / Fly.io / VPS**. Saat laptop mati, Worker otomatis `git clone/pull` dari **GitHub Private Repo**, edit di *branch* `ai/task-*`, lalu **`git push` & membuka Pull Request (PR)** otomatis di GitHub. | Biaya VPS/Railway (mulai gratis/trial s.d. ~\$5/bln) |
-| **✅ Phase 6A** | **Gedung 3 Lantai + 16 NPC Interaktif (`L1–L3`) *(Selesai)*** | Peta diperluas menjadi 3 lantai (`28×16`) dengan tombol tangga **`⬆️ Naik` / `⬇️ Turun`** & **`L1 / L2 / L3`**: **L1 Software Engineering** (4 AI Utama + 6 NPC Engineering), **L2 Creative & Future Specialists** (10 NPC Design/Product/Data/Growth/Ops), dan **L3 Rooftop Chill & Recreation** (Taman, Arcade, Cafe, Nap Lounge). Batas maks **10 karakter/lantai** dengan perpindahan lintas lantai lewat tangga, animasi istirahat & obrolan lebih lama/hidup, dan semua NPC bisa diklik dengan *Floating Action Bubble* & *Inspector Drawer*. | **0 token Gemini** (murni frontend Phaser 3) |
-| **Phase 6B** | **Upgrade ke 3D Virtual Office (`Three.js` + `R3F`)** | Menambah modul `apps/web/src/features/office-3d/` (`three`, `@react-three/fiber`, `@react-three/drei`, *OrbitControls* 360° & *zoom touchpad*) dengan tombol *switch* `🕹️ 2D Pixel` / `🧊 3D Office`. **0% perubahan** pada Worker, Gemini AI, MCP, Telegram, maupun Supabase. Mendukung multi-lantai *cutaway* ala *The Sims*. | **0 token Gemini** (murni frontend 3D) |
-| **✅ Phase 6C** | **Ambient Autonomous Office Life (Kantor Hidup Saat Idle) *(Selesai)*** | Modul `AmbientLifeSystem.ts` di Phaser 3: saat tidak ada tugas (`IDLE`), karakter otomatis berjalan santai di lorong/mesin kopi/papan tulis via `EasyStar.js` dan berdiskusi berpasangan (*watercooler chat*) dengan *speech bubble* dialog ringan sesuai perannya. Otomatis berhenti (*auto-preempt*) begitu tugas nyata masuk. | **0 token Gemini** (skrip dialog & *wander* murni di frontend) |
-| **✅ Phase 6D** | **Interaksi Boss $\leftrightarrow$ Karakter + Ekspresi Wajah *(Selesai)*** | Klik karakter memunculkan aksi interaktif: **👏 Puji (*Praise*)**, **😤 Tegur/Marahi (*Scold*)**, **☕ Traktir Kopi**, dan **👋 Sapa**. Dilengkapi 4 varian ekspresi sprite (`normal`, `happy`, `nervous`, `focused`), partikel *emote* melayang (`❤️✨`, `💦⚡`, `☕`), balasan *bubble* unik, & *Morale Meter* di *Inspector Drawer*. | **0 token Gemini** (murni frontend & state ringan) |
-| **✅ Phase 6E** | **Minimalist Fullscreen Office + Collapsible Left HUD *(Selesai)*** | Kanvas Kantor AI (`2D Phaser 3` / `3D`) tampil ***full screen* (`100vw × 100vh`)** imersif dengan *floating bar* tipis di atas. Seluruh kartu lainnya (*Web Command Console*, *Plan/Merge Control*, *Token Meter*, *Tim Staff*, & *Live Event Stream*) dipindah ke **panel samping kiri** dilengkapi tombol panah (**`◀` / `▶`**) untuk *hide/unhide* agar layar terasa super minimalis & lega. | **0 token Gemini** (murni *layout* UI React/Tailwind) |
-| **✅ Phase 6F** | **Redesign Live Event Stream (Bahasa Manusia & Jelas) *(Selesai)*** | Mengubah daftar mentah `[11.50] AGENT_STATE_CHANGED` / `TASK_STATUS_CHANGED` menjadi ***Live Activity Feed* modern dengan bahasa Indonesia yang jelas & mudah dipahami** (misal: `⚙️ Bima sedang mengedit src/index.ts`, `👔 Aria menyusun rencana kerja`, `✅ Branch ai/task-xxxx berhasil di-merge!`), lengkap dengan avatar/ikon warna per status, filter tipe *event*, dan pengelompokan *event* berulang agar tidak spam. | **0 token Gemini** (murni *formatter* & UI komponen frontend) |
-| **Phase 7** | **Autonomous Multi-Sprint Project Builder *(Pro / Paid Billing Tier)*** | Mode *"1 Perintah Besar $\rightarrow$ 1 Sistem Utuh"* (misal: Sistem Laundry, POS/Kasir, E-Commerce, Company Profile dari nol):<br>1. **Epic Multi-Sprint Planner:** Aria memecah 1 perintah besar menjadi beberapa Sprint otomatis (*Setup & DB $\rightarrow$ Fitur Inti $\rightarrow$ Laporan*) dengan *checkpoint* Approval.<br>2. **Auto-Fix Build Loop:** Bima otomatis menjalankan `tsc` / `next build` dan memperbaiki error hingga lulus (maks 3 putaran).<br>3. **Starter Template & Approved `npm install`:** Clone *starter* Next.js/Tailwind + izin *install package* lewat tombol Approval Boss.<br>4. **Multi-Model Pro Routing:** Manager & Backend naik ke model kelas Pro (`gemini-2.5-pro` / Claude / OpenAI). | **High Token Usage** (ratusan ribu token/project; disarankan setelah aktifkan *billing* API berbayar) |
+| Kode Phase      | Nama Pembaruan                                                             | Ringkasan Solusi & Manfaat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Dampak Token / Biaya                                                                                  |
+| --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **✅ Phase 5A** | **Visual Code Diff Viewer di Web _(Selesai)_**                             | Worker menyimpan `git diff` saat `REVIEW_READY`. Di Web Dashboard muncul tombol **`👁️ Lihat Diff Kode`** dengan tampilan baris hijau (`+`) & merah (`-`) untuk _review_ dari HP/browser sebelum _Merge_ atau _Rollback_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | **0 token Gemini** (murni `git diff` lokal)                                                           |
+| **Phase 5B**    | **Perintah Voice Note Telegram**                                           | Kirim pesan suara (_Voice Note_) ke `@IndividualAgent_Bot` $\rightarrow$ Worker mentranskripsi audio dengan **Gemini Multimodal Audio** lalu meneruskannya ke `CommandDispatcher` seperti perintah teks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Sangat irit (~300–500 token per rekaman 15 dtk)                                                       |
+| **✅ Phase 5C** | **Panel Settings Multi-AI & Manajemen 20 Karakter/NPC _(Selesai)_**        | Ikon **⚙️ Settings** membuka modal 2 tab tersinkron Supabase (`office_ai_providers` & `office_characters`): **Tab Karakter/NPC** untuk edit Nama, Posisi, Divisi, Lantai Kerja (`L1–L3`), toggle **🤖 AI Worker Aktif / 💤 NPC Santai**, & Model AI (*live-sync* ke Kantor 2D & Worker); **Tab Provider AI** untuk menambah **Claude**, **DeepSeek**, **OpenAI/ChatGPT**, **OpenRouter**, dll. dengan API Key tetap aman di `apps/worker/.env`. | **0 token** untuk UI; biaya sesuai model AI yang dipilih |
+| **Phase 5D**    | **`CLOUD_GIT_MODE` Worker 24/7 (Tanpa Laptop)**                            | Menjalankan `apps/worker` di **Railway / Fly.io / VPS**. Saat laptop mati, Worker otomatis `git clone/pull` dari **GitHub Private Repo**, edit di _branch_ `ai/task-*`, lalu **`git push` & membuka Pull Request (PR)** otomatis di GitHub.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Biaya VPS/Railway (mulai gratis/trial s.d. ~\$5/bln)                                                  |
+| **✅ Phase 6A** | **Gedung 3 Lantai + 16 NPC Interaktif (`L1–L3`) _(Selesai)_**              | Peta diperluas menjadi 3 lantai (`28×16`) dengan tombol tangga **`⬆️ Naik` / `⬇️ Turun`** & **`L1 / L2 / L3`**: **L1 Software Engineering** (4 AI Utama + 6 NPC Engineering), **L2 Creative & Future Specialists** (10 NPC Design/Product/Data/Growth/Ops), dan **L3 Rooftop Chill & Recreation** (Taman, Arcade, Cafe, Nap Lounge). Batas maks **10 karakter/lantai** dengan perpindahan lintas lantai lewat tangga, animasi istirahat & obrolan lebih lama/hidup, dan semua NPC bisa diklik dengan _Floating Action Bubble_ & _Inspector Drawer_.                                                                                                                                                                              | **0 token Gemini** (murni frontend Phaser 3)                                                          |
+| **Phase 6B**    | **Upgrade ke 3D Virtual Office (`Three.js` + `R3F`)**                      | Menambah modul `apps/web/src/features/office-3d/` (`three`, `@react-three/fiber`, `@react-three/drei`, _OrbitControls_ 360° & _zoom touchpad_) dengan tombol _switch_ `🕹️ 2D Pixel` / `🧊 3D Office`. **0% perubahan** pada Worker, Gemini AI, MCP, Telegram, maupun Supabase. Mendukung multi-lantai _cutaway_ ala _The Sims_.                                                                                                                                                                                                                                                                                                                                                                                                  | **0 token Gemini** (murni frontend 3D)                                                                |
+| **✅ Phase 6C** | **Ambient Autonomous Office Life (Kantor Hidup Saat Idle) _(Selesai)_**    | Modul `AmbientLifeSystem.ts` di Phaser 3: saat tidak ada tugas (`IDLE`), karakter otomatis berjalan santai di lorong/mesin kopi/papan tulis via `EasyStar.js` dan berdiskusi berpasangan (_watercooler chat_) dengan _speech bubble_ dialog ringan sesuai perannya. Otomatis berhenti (_auto-preempt_) begitu tugas nyata masuk.                                                                                                                                                                                                                                                                                                                                                                                                 | **0 token Gemini** (skrip dialog & _wander_ murni di frontend)                                        |
+| **✅ Phase 6D** | **Interaksi Boss $\leftrightarrow$ Karakter + Ekspresi Wajah _(Selesai)_** | Klik karakter memunculkan aksi interaktif: **👏 Puji (_Praise_)**, **😤 Tegur/Marahi (_Scold_)**, **☕ Traktir Kopi**, dan **👋 Sapa**. Dilengkapi 4 varian ekspresi sprite (`normal`, `happy`, `nervous`, `focused`), partikel _emote_ melayang (`❤️✨`, `💦⚡`, `☕`), balasan _bubble_ unik, & _Morale Meter_ di _Inspector Drawer_.                                                                                                                                                                                                                                                                                                                                                                                          | **0 token Gemini** (murni frontend & state ringan)                                                    |
+| **✅ Phase 6E** | **Minimalist Fullscreen Office + Collapsible Left HUD _(Selesai)_**        | Kanvas Kantor AI (`2D Phaser 3` / `3D`) tampil **_full screen_ (`100vw × 100vh`)** imersif dengan _floating bar_ tipis di atas. Seluruh kartu lainnya (_Web Command Console_, _Plan/Merge Control_, _Token Meter_, _Tim Staff_, & _Live Event Stream_) dipindah ke **panel samping kiri** dilengkapi tombol panah (**`◀` / `▶`**) untuk _hide/unhide_ agar layar terasa super minimalis & lega.                                                                                                                                                                                                                                                                                                                                  | **0 token Gemini** (murni _layout_ UI React/Tailwind)                                                 |
+| **✅ Phase 6F** | **Redesign Live Event Stream (Bahasa Manusia & Jelas) _(Selesai)_**        | Mengubah daftar mentah `[11.50] AGENT_STATE_CHANGED` / `TASK_STATUS_CHANGED` menjadi **_Live Activity Feed_ modern dengan bahasa Indonesia yang jelas & mudah dipahami** (misal: `⚙️ Bima sedang mengedit src/index.ts`, `👔 Aria menyusun rencana kerja`, `✅ Branch ai/task-xxxx berhasil di-merge!`), lengkap dengan avatar/ikon warna per status, filter tipe _event_, dan pengelompokan _event_ berulang agar tidak spam.                                                                                                                                                                                                                                                                                                   | **0 token Gemini** (murni _formatter_ & UI komponen frontend)                                         |
+| **Phase 7**     | **Autonomous Multi-Sprint Project Builder _(Pro / Paid Billing Tier)_**    | Mode _"1 Perintah Besar $\rightarrow$ 1 Sistem Utuh"_ (misal: Sistem Laundry, POS/Kasir, E-Commerce, Company Profile dari nol):<br>1. **Epic Multi-Sprint Planner:** Aria memecah 1 perintah besar menjadi beberapa Sprint otomatis (_Setup & DB $\rightarrow$ Fitur Inti $\rightarrow$ Laporan_) dengan _checkpoint_ Approval.<br>2. **Auto-Fix Build Loop:** Bima otomatis menjalankan `tsc` / `next build` dan memperbaiki error hingga lulus (maks 3 putaran).<br>3. **Starter Template & Approved `npm install`:** Clone _starter_ Next.js/Tailwind + izin _install package_ lewat tombol Approval Boss.<br>4. **Multi-Model Pro Routing:** Manager & Backend naik ke model kelas Pro (`gemini-2.5-pro` / Claude / OpenAI). | **High Token Usage** (ratusan ribu token/project; disarankan setelah aktifkan _billing_ API berbayar) |
 
 ### Catatan Pilihan & Cara Download Aset Khusus **Phase 6B (3D Virtual Office)**
+
 Tidak wajib membuat model 3D secara manual di Blender sebelum mulai. Saat eksekusi **Phase 6B**, cukup pilih salah satu dari 3 jalur aset berikut:
-1. **Opsi 1 — Procedural Voxel / Low-Poly 3D via Kode (Paling Cepat & Rp 0):** Gedung, meja, monitor, dan karakter 3D dibuat langsung lewat kode Three.js bergaya *Voxel / Crossy Road / Monument Valley*. Jika kamu kirim *screenshot* referensi desain, gaya 3D-nya akan disesuaikan mengikuti referensi tersebut.
+
+1. **Opsi 1 — Procedural Voxel / Low-Poly 3D via Kode (Paling Cepat & Rp 0):** Gedung, meja, monitor, dan karakter 3D dibuat langsung lewat kode Three.js bergaya _Voxel / Crossy Road / Monument Valley_. Jika kamu kirim _screenshot_ referensi desain, gaya 3D-nya akan disesuaikan mengikuti referensi tersebut.
 2. **Opsi 2 — Aset 3D Gratis Siap Pakai (`.glb` / `.gltf`):**
    - **Bisa diunduh & dipasang otomatis oleh Agent:** Link download langsung / open-source **tanpa login & tanpa CAPTCHA** (seperti repo GitHub atau paket direct-download **Kenney.nl Furniture & Mini Characters**) — kamu cukup kirim link atau nama paketnya.
    - **Perlu diunduh manual oleh Boss:** Situs yang mewajibkan **Login Akun** atau memiliki **CAPTCHA** (seperti **Mixamo** / **Sketchfab**) — cukup unduh file `.glb`-nya lalu taruh di `apps/web/public/models/`, sisanya Agent yang merakit & menganimasikan di React Three Fiber.
-3. **Opsi 3 — Custom Blender (`.glb`):** Jika ingin desain gedung/avatar kustom buatan sendiri, cukup ekspor format `.glb` lalu masukkan ke `apps/web/public/models/` untuk dirakit ke dalam *scene* React Three Fiber.
+3. **Opsi 3 — Custom Blender (`.glb`):** Jika ingin desain gedung/avatar kustom buatan sendiri, cukup ekspor format `.glb` lalu masukkan ke `apps/web/public/models/` untuk dirakit ke dalam _scene_ React Three Fiber.
 
 ---
 
-> **Status Saat Ini**: MVP **Phase 1–4 (+ Touchpad Zoom & Pan)** sudah terimplementasi penuh di `D:\Project Experiment\AI-Pixel-Office` (GitHub: `RizaldiSyafaSaputra/AI_Office`). Untuk menerapkan pembaruan di atas kapan saja, cukup sebutkan nomor *Phase*-nya (misal: **Phase 5A**, **Phase 6A**, atau **Phase 6B**).
+> **Status Saat Ini**: MVP **Phase 1–4 (+ Touchpad Zoom & Pan)** sudah terimplementasi penuh di `D:\Project Experiment\AI-Pixel-Office` (GitHub: `RizaldiSyafaSaputra/AI_Office`). Untuk menerapkan pembaruan di atas kapan saja, cukup sebutkan nomor _Phase_-nya (misal: **Phase 5A**, **Phase 6A**, atau **Phase 6B**).

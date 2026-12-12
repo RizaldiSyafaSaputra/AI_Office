@@ -1,20 +1,27 @@
 'use client';
 
-import { DEFAULT_OFFICE_STAFF } from '@office/contracts';
+import { DEFAULT_OFFICE_STAFF, type AgentProfile } from '@office/contracts';
 import {
   createOfficeBrowserClient,
+  createOfficeSettingsRepository,
   createProjectsRepository,
+  type OfficeAiProviderRow,
+  type OfficeCharacterRow,
   type ProjectRow,
 } from '@office/database';
 import { AgentAvatarBadge, TokenMeterBar } from '@office/ui';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
 import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel';
 import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
-import { OFFICE_NPC_ROSTER } from '@/features/office-game/config/npcRoster.config';
+import {
+  OFFICE_NPC_ROSTER,
+  type FloorNumber,
+} from '@/features/office-game/config/npcRoster.config';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
+import { OfficeSettingsModal } from '@/features/settings/OfficeSettingsModal';
 import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
 import { LiveActivityFeed } from '@/features/telemetry/LiveActivityFeed';
 import { WorkerStatusBadge } from '@/features/telemetry/WorkerStatusBadge';
@@ -37,6 +44,11 @@ export default function OfficeDashboardPage() {
   const [viewMode, setViewMode] = useState<'pixel' | '3d'>('pixel');
   const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
   const [isTopBarExpanded, setIsTopBarExpanded] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [officeCharacters, setOfficeCharacters] = useState<
+    OfficeCharacterRow[]
+  >([]);
+  const [aiProviders, setAiProviders] = useState<OfficeAiProviderRow[]>([]);
   const [mounted, setMounted] = useState(false);
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
   const [agentMorales, setAgentMorales] = useState<Record<string, number>>(() =>
@@ -78,10 +90,34 @@ export default function OfficeDashboardPage() {
     };
   }, []);
 
+  // Gabungkan profil default dengan pengaturan terbaru dari Supabase (office_characters)
+  const mergedResidents = useMemo<AgentProfile[]>(() => {
+    const dbMap = new Map(officeCharacters.map((c) => [c.id, c]));
+    return [...DEFAULT_OFFICE_STAFF, ...OFFICE_NPC_ROSTER].map((base) => {
+      const db = dbMap.get(base.id);
+      if (!db) return base;
+      return {
+        ...base,
+        displayName: db.display_name,
+        roleTitle: db.is_ai_worker
+          ? db.role_title
+          : `${db.role_title} (NPC)`,
+        provider: db.provider_id ?? 'google',
+        model: db.model_id,
+      };
+    });
+  }, [officeCharacters]);
+
+  const activeAiStaff = useMemo<AgentProfile[]>(() => {
+    if (officeCharacters.length === 0) return [...DEFAULT_OFFICE_STAFF];
+    const activeIds = new Set(
+      officeCharacters.filter((c) => c.is_ai_worker).map((c) => c.id),
+    );
+    return mergedResidents.filter((r) => activeIds.has(r.id));
+  }, [mergedResidents, officeCharacters]);
+
   const inspectedAgent = inspectedAgentId
-    ? ([...DEFAULT_OFFICE_STAFF, ...OFFICE_NPC_ROSTER].find(
-        (a) => a.id === inspectedAgentId,
-      ) ?? null)
+    ? (mergedResidents.find((a) => a.id === inspectedAgentId) ?? null)
     : null;
 
   const needsBossAttention =
@@ -97,6 +133,7 @@ export default function OfficeDashboardPage() {
     });
 
     const repo = createProjectsRepository(client);
+    const settingsRepo = createOfficeSettingsRepository(client);
 
     repo
       .listActiveProjects()
@@ -109,7 +146,35 @@ export default function OfficeDashboardPage() {
       .catch(() => {
         // Akan kosong jika belum login atau migrasi SQL belum dijalankan
       });
+
+    Promise.all([settingsRepo.listCharacters(), settingsRepo.listProviders()])
+      .then(([chars, provs]) => {
+        setOfficeCharacters(chars);
+        setAiProviders(provs);
+      })
+      .catch(() => {
+        // Fallback ke roster default jika belum login
+      });
   }, [supabaseConfigured]);
+
+  // Sinkronkan nama & lantai karakter dari Supabase ke kanvas Phaser 3 saat ready
+  useEffect(() => {
+    if (officeCharacters.length === 0) return;
+    const syncAll = () => {
+      for (const c of officeCharacters) {
+        gameEventBus.emit('CHARACTER_PROFILE_UPDATED', {
+          agentId: c.id,
+          displayName: c.display_name,
+          homeFloor: (c.home_floor as FloorNumber) || 1,
+        });
+      }
+    };
+    syncAll();
+    const unsubReady = gameEventBus.on('SCENE_READY', syncAll);
+    return () => {
+      unsubReady();
+    };
+  }, [officeCharacters]);
 
   if (!mounted) {
     return (
@@ -158,8 +223,17 @@ export default function OfficeDashboardPage() {
         )}
       </div>
 
-      {/* COLLAPSIBLE TOP-RIGHT STATUS & MODE BAR (Default ringkas agar tidak menutup ruangan atas) */}
+      {/* COLLAPSIBLE TOP-RIGHT STATUS & MODE BAR + IKON SETTINGS (Default ringkas agar tidak menutup ruangan atas) */}
       <header className="fixed right-3 top-3 z-20 flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 px-2 py-1.5 shadow-xl backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => setIsSettingsOpen(true)}
+          title="Pengaturan Karakter, NPC & Provider AI"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-300"
+        >
+          <Settings className="h-3.5 w-3.5" />
+        </button>
+
         {isTopBarExpanded ? (
           <>
             <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
@@ -315,10 +389,10 @@ export default function OfficeDashboardPage() {
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              👥 Tim Karyawan AI (4 Staff)
+              👥 Tim Karyawan AI Aktif ({activeAiStaff.length} Staff)
             </h3>
             <div className="space-y-2">
-              {DEFAULT_OFFICE_STAFF.map((agent) => {
+              {activeAiStaff.map((agent) => {
                 const st = agentStates[agent.id];
                 return (
                   <button
@@ -355,6 +429,16 @@ export default function OfficeDashboardPage() {
             setAgentMorales((prev) => ({ ...prev, [agentId]: nextMorale }))
           }
           onClose={() => setInspectedAgentId(null)}
+        />
+      ) : null}
+
+      {isSettingsOpen ? (
+        <OfficeSettingsModal
+          characters={officeCharacters}
+          providers={aiProviders}
+          onCharactersChange={setOfficeCharacters}
+          onProvidersChange={setAiProviders}
+          onClose={() => setIsSettingsOpen(false)}
         />
       ) : null}
     </main>

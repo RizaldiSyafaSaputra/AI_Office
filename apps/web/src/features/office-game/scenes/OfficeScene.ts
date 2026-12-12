@@ -49,6 +49,7 @@ export class OfficeScene extends Phaser.Scene {
   private unsubAmbientBus: (() => void) | null = null;
   private unsubInteractBus: (() => void) | null = null;
   private unsubFloorBus: (() => void) | null = null;
+  private unsubProfileBus: (() => void) | null = null;
 
   private isDestroyed = false;
   private isPanning = false;
@@ -118,6 +119,8 @@ export class OfficeScene extends Phaser.Scene {
       this.unsubInteractBus = null;
       this.unsubFloorBus?.();
       this.unsubFloorBus = null;
+      this.unsubProfileBus?.();
+      this.unsubProfileBus = null;
       this.realBusyAgents.clear();
       this.characters.clear();
       this.characterFloors.clear();
@@ -536,6 +539,27 @@ export class OfficeScene extends Phaser.Scene {
       if (this.isDestroyed || !this.sys?.isActive()) return;
       this.switchActiveFloor(floor, true);
     });
+
+    this.unsubProfileBus = gameEventBus.on(
+      'CHARACTER_PROFILE_UPDATED',
+      ({ agentId, displayName, homeFloor }) => {
+        if (this.isDestroyed || !this.sys?.isActive()) return;
+        const char = this.characters.get(agentId);
+        if (!char) return;
+        char.updateDisplayName(displayName);
+        const prevHome = this.homeFloors.get(agentId);
+        this.homeFloors.set(agentId, homeFloor);
+        if (
+          prevHome !== homeFloor &&
+          !this.realBusyAgents.has(agentId)
+        ) {
+          this.characterFloors.set(agentId, homeFloor);
+          char.teleportToTile(STAIRS_PORTAL_TILE);
+          char.setFloorVisibility(homeFloor === this.activeFloor);
+          this.emitFloorOccupancy();
+        }
+      },
+    );
 
     this.unsubServerBus = gameEventBus.on('SERVER_STATUS_SYNC', ({ status }) => {
       if (this.isDestroyed || !this.sys?.isActive()) return;

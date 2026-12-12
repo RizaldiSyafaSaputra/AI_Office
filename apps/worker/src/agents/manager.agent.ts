@@ -4,11 +4,19 @@ import {
   type ProviderRegistry,
   type TokenBudgetGuard,
 } from '@office/ai-core';
+import type { AgentProfile } from '@office/contracts';
 import {
   TaskPlanBreakdownSchema,
   type TaskPlanBreakdown,
 } from '@office/contracts';
 import { getStaffProfile } from '../config/staff.registry';
+
+export interface ActiveSpecialistDescriptor {
+  id: string;
+  displayName: string;
+  roleTitle: string;
+  division: string;
+}
 
 /**
  * Aria — Manager / Tech Lead AI.
@@ -16,8 +24,8 @@ import { getStaffProfile } from '../config/staff.registry';
  * rencana kerja terstruktur (2-4 sub-task hemat token) sebelum disetujui Boss.
  */
 export class AriaManagerAgent extends BaseAgent {
-  constructor(providers: ProviderRegistry) {
-    super(getStaffProfile('manager'), providers);
+  constructor(providers: ProviderRegistry, profileOverride?: AgentProfile) {
+    super(profileOverride ?? getStaffProfile('manager'), providers);
   }
 
   protected getRoleInstructions(): string {
@@ -39,6 +47,7 @@ export class AriaManagerAgent extends BaseAgent {
     instruction: string;
     projectMemory?: string;
     repoMapSnippet?: string;
+    activeSpecialists?: ActiveSpecialistDescriptor[];
     budgetGuard?: TokenBudgetGuard;
     hooks?: AgentExecutionHooks;
   }): Promise<{
@@ -46,11 +55,24 @@ export class AriaManagerAgent extends BaseAgent {
     inputTokens: number;
     outputTokens: number;
   }> {
+    const teamBlock =
+      params.activeSpecialists && params.activeSpecialists.length > 0
+        ? [
+            'Daftar Tim Spesialis Aktif yang boleh Anda beri sub-task (gunakan nilai `id` pada field assignedAgent):',
+            ...params.activeSpecialists.map(
+              (s) => `- ${s.id} (${s.displayName} — ${s.roleTitle} [${s.division}])`,
+            ),
+          ].join('\n')
+        : '';
+
     const userPrompt = [
       `Project: ${params.projectName}`,
       `Instruksi Boss: ${params.instruction}`,
+      teamBlock,
       'Susun TaskPlanBreakdown JSON yang langsung bisa dieksekusi tim spesialis.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     const { object, inputTokens, outputTokens } = await this.runStructured(
       {

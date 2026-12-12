@@ -6,4 +6,5 @@ export * from './repositories/projects.repo';
 export * from './repositories/tasks.repo';
 export * from './repositories/commands.repo';
 export * from './repositories/logs.repo';
+export * from './repositories/settings.repo';
 export * from './realtime/officeChannel';

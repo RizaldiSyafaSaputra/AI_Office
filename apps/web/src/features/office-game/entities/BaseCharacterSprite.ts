@@ -37,6 +37,7 @@ const STATE_ICON: Record<AgentVisualState, string> = {
 export class BaseCharacterSprite {
   private readonly container: Phaser.GameObjects.Container;
   private readonly sprite: Phaser.GameObjects.Image;
+  private readonly nameTagObj: Phaser.GameObjects.Text;
   private readonly statusDot: Phaser.GameObjects.Arc;
   private readonly bubbleTextObj: Phaser.GameObjects.Text;
   private readonly actionBubble: Phaser.GameObjects.Container;
@@ -81,7 +82,7 @@ export class BaseCharacterSprite {
 
     this.sprite = scene.add.image(0, -4, texKey).setOrigin(0.5, 0.5);
 
-    const nameTag = scene.add
+    this.nameTagObj = scene.add
       .text(0, 15, profile.displayName, {
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
         fontSize: '10px',
@@ -94,7 +95,7 @@ export class BaseCharacterSprite {
       .setResolution(2);
 
     this.statusDot = scene.add.circle(
-      nameTag.width / 2 + 5,
+      this.nameTagObj.width / 2 + 5,
       15,
       3.5,
       STATE_DOT_COLOR.IDLE,
@@ -118,7 +119,7 @@ export class BaseCharacterSprite {
     this.container = scene.add
       .container(startX, startY, [
         this.sprite,
-        nameTag,
+        this.nameTagObj,
         this.statusDot,
         this.bubbleTextObj,
         this.actionBubble,
@@ -250,6 +251,13 @@ export class BaseCharacterSprite {
       this.closeActionBubble();
     }
     this.container.setVisible(visible);
+  }
+
+  updateDisplayName(nextName: string): void {
+    if (!this.isAlive()) return;
+    const trimmed = nextName.trim() || this.profile.displayName;
+    this.nameTagObj.setText(trimmed);
+    this.statusDot.setX(this.nameTagObj.width / 2 + 5);
   }
 
   teleportToTile(tile: TileCoord): void {

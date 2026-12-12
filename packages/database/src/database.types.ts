@@ -96,6 +96,34 @@ export type AgentActivityLogRow = {
   created_at: string;
 };
 
+export type OfficeAiProviderRow = {
+  id: string;
+  display_name: string;
+  sdk_type: 'google' | 'anthropic' | 'openai-compatible';
+  base_url: string | null;
+  env_key_name: string;
+  models: string[];
+  is_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OfficeCharacterRow = {
+  id: string;
+  display_name: string;
+  role_title: string;
+  division: string;
+  accent_color: string;
+  avatar_emoji: string;
+  home_floor: number;
+  is_core_agent: boolean;
+  is_ai_worker: boolean;
+  provider_id: string | null;
+  model_id: string;
+  system_prompt_hint: string | null;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -270,6 +298,66 @@ export type Database = {
           output_tokens?: number;
           cached_tokens?: number;
           created_at?: string;
+        };
+        Relationships: [];
+      };
+      office_ai_providers: {
+        Row: OfficeAiProviderRow;
+        Insert: {
+          id: string;
+          display_name: string;
+          sdk_type: 'google' | 'anthropic' | 'openai-compatible';
+          base_url?: string | null;
+          env_key_name: string;
+          models?: string[];
+          is_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          display_name?: string;
+          sdk_type?: 'google' | 'anthropic' | 'openai-compatible';
+          base_url?: string | null;
+          env_key_name?: string;
+          models?: string[];
+          is_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      office_characters: {
+        Row: OfficeCharacterRow;
+        Insert: {
+          id: string;
+          display_name: string;
+          role_title: string;
+          division?: string;
+          accent_color?: string;
+          avatar_emoji?: string;
+          home_floor?: number;
+          is_core_agent?: boolean;
+          is_ai_worker?: boolean;
+          provider_id?: string | null;
+          model_id?: string;
+          system_prompt_hint?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          display_name?: string;
+          role_title?: string;
+          division?: string;
+          accent_color?: string;
+          avatar_emoji?: string;
+          home_floor?: number;
+          is_core_agent?: boolean;
+          is_ai_worker?: boolean;
+          provider_id?: string | null;
+          model_id?: string;
+          system_prompt_hint?: string | null;
+          updated_at?: string;
         };
         Relationships: [];
       };

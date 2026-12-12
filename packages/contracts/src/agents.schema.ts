@@ -16,12 +16,15 @@ export const AgentIdSchema = z.union([
 export type CoreAgentId = z.infer<typeof CoreAgentIdSchema>;
 export type AgentId = z.infer<typeof AgentIdSchema>;
 
-export const AiProviderSchema = z.enum([
+export const AiProviderSdkTypeSchema = z.enum([
   'google',
-  'openai',
   'anthropic',
-  'custom',
+  'openai-compatible',
 ]);
+export type AiProviderSdkType = z.infer<typeof AiProviderSdkTypeSchema>;
+
+// Mendukung provider bawaan (google/openai/anthropic/deepseek) maupun provider kustom dari Settings
+export const AiProviderSchema = z.string().min(2).max(40);
 export type AiProvider = z.infer<typeof AiProviderSchema>;
 
 export const AgentVisualStateSchema = z.enum([

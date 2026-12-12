@@ -13,13 +13,16 @@ import {
 import {
   createCommandsRepository,
   createLogsRepository,
+  createOfficeSettingsRepository,
   createProjectsRepository,
   createTasksRepository,
+  type OfficeCharacterRow,
   type OfficeSupabaseClient,
   type ProjectRow,
   type TaskCommandRow,
   type TaskRow,
 } from '@office/database';
+import { getStaffProfile } from '../config/staff.registry';
 import {
   GitBranchService,
   PathSandbox,
@@ -48,6 +51,7 @@ export class CommandDispatcher {
   private readonly tasksRepo;
   private readonly projectsRepo;
   private readonly logsRepo;
+  private readonly settingsRepo;
   private readonly memoryUpdater: AutoMemoryUpdater;
   private readonly mcpManager: McpManager | null;
   private readonly providerRegistry: ProviderRegistry | null;
@@ -63,6 +67,7 @@ export class CommandDispatcher {
     this.tasksRepo = createTasksRepository(client);
     this.projectsRepo = createProjectsRepository(client);
     this.logsRepo = createLogsRepository(client);
+    this.settingsRepo = createOfficeSettingsRepository(client);
     this.memoryUpdater = new AutoMemoryUpdater(client);
     this.mcpManager = options.mcpManager ?? null;
     this.maxTokensPerTask =
@@ -228,14 +233,30 @@ export class CommandDispatcher {
     let planSummary = '';
     let plannerSource = 'fallback-heuristic';
 
-    if (this.managerAgent) {
+    if (this.providerRegistry && this.managerAgent) {
       try {
+        const { activeWorkers, managerProfile } =
+          await this.syncDynamicOfficeSettings();
+        const runtimeManager = managerProfile
+          ? new AriaManagerAgent(this.providerRegistry, managerProfile)
+          : this.managerAgent;
+
+        const activeSpecialists = activeWorkers
+          .filter((w) => w.id !== 'manager')
+          .map((w) => ({
+            id: w.id,
+            displayName: w.display_name,
+            roleTitle: w.role_title,
+            division: w.division,
+          }));
+
         const budgetGuard = new TokenBudgetGuard(this.maxTokensPerTask);
-        const aiResult = await this.managerAgent.createPlan({
+        const aiResult = await runtimeManager.createPlan({
           projectName: project.name,
           instruction: task.prompt,
           projectMemory: projectMemoryText || undefined,
           repoMapSnippet: compactMap || undefined,
+          activeSpecialists,
           budgetGuard,
           hooks: {
             onVisualStateChange: (ev) =>
@@ -265,7 +286,7 @@ export class CommandDispatcher {
 
         steps = aiResult.plan.steps;
         planSummary = `${aiResult.plan.summary} (Risiko: ${aiResult.plan.estimatedRisk.toUpperCase()})`;
-        plannerSource = this.managerAgent.profile.model;
+        plannerSource = `${runtimeManager.profile.provider}/${runtimeManager.profile.model}`;
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         console.warn(
@@ -391,6 +412,7 @@ export class CommandDispatcher {
 
     const budgetGuard = new TokenBudgetGuard(this.maxTokensPerTask);
     const handoverNotes: string[] = [];
+    const { characterMap } = await this.syncDynamicOfficeSettings();
 
     for (const step of steps) {
       await this.tasksRepo.updateStepStatus({
@@ -411,6 +433,7 @@ export class CommandDispatcher {
           const specialist = createSpecialistAgent(
             step.assigned_agent,
             this.providerRegistry,
+            characterMap.get(step.assigned_agent),
           );
 
           const onToolActivity = (bubbleText: string) =>
@@ -785,6 +808,55 @@ export class CommandDispatcher {
     const task = await this.tasksRepo.getTaskById(taskId);
     if (!task) throw new Error(`Task '${taskId}' tidak ditemukan.`);
     return task;
+  }
+
+  private async syncDynamicOfficeSettings() {
+    const characterMap = new Map<string, OfficeCharacterRow>();
+    let activeWorkers: OfficeCharacterRow[] = [];
+
+    try {
+      const [providers, workers] = await Promise.all([
+        this.settingsRepo.listProviders(),
+        this.settingsRepo.listActiveAiWorkers(),
+      ]);
+
+      if (this.providerRegistry) {
+        this.providerRegistry.syncDynamicProviders(
+          providers.map((p) => ({
+            id: p.id,
+            sdkType: p.sdk_type,
+            baseUrl: p.base_url,
+            envKeyName: p.env_key_name,
+            isEnabled: p.is_enabled,
+          })),
+        );
+      }
+
+      activeWorkers = workers;
+      for (const w of workers) {
+        characterMap.set(w.id, w);
+      }
+    } catch (err) {
+      console.warn(
+        '[CommandDispatcher] Gagal memuat pengaturan AI dinamis, menggunakan profil default:',
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+
+    const dbManager = characterMap.get('manager');
+    const baseManager = getStaffProfile('manager');
+    const managerProfile =
+      dbManager && dbManager.provider_id
+        ? {
+            ...baseManager,
+            displayName: dbManager.display_name,
+            roleTitle: dbManager.role_title,
+            provider: dbManager.provider_id,
+            model: dbManager.model_id,
+          }
+        : undefined;
+
+    return { activeWorkers, characterMap, managerProfile };
   }
 
   private async directoryExists(dirPath: string): Promise<boolean> {
