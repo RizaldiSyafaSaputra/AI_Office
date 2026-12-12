@@ -80,8 +80,8 @@ export const FLOOR_METADATA: Record<FloorNumber, FloorMetadata> = {
   },
 };
 
-/** Titik walkable tangga di setiap lantai (semua karakter menuju sini untuk naik/turun lantai) */
-export const STAIRS_PORTAL_TILE = { col: 25, row: 8 } as const;
+/** Titik walkable tepat di depan anak tangga (dalam ruang tangga) untuk naik/turun lantai */
+export const STAIRS_PORTAL_TILE = { col: 25, row: 3 } as const;
 
 export function buildFloorGrid(floor: FloorNumber): FloorTileKind[][] {
   if (floor === 3) return buildRooftopFloorGrid();
