@@ -11,6 +11,7 @@ import {
   formatShortTime,
   TokenMeterBar,
 } from '@office/ui';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
@@ -36,6 +37,7 @@ export default function OfficeDashboardPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
+  const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
 
@@ -48,6 +50,10 @@ export default function OfficeDashboardPage() {
   const inspectedAgent = inspectedAgentId
     ? (DEFAULT_OFFICE_STAFF.find((a) => a.id === inspectedAgentId) ?? null)
     : null;
+
+  const needsBossAttention =
+    activeTask?.status === 'WAITING_APPROVAL' ||
+    activeTask?.status === 'REVIEW_READY';
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -73,74 +79,123 @@ export default function OfficeDashboardPage() {
   }, [supabaseConfigured]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-7xl flex-col gap-5 p-4 md:p-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-5 py-3.5">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-white">
-            🕹️ AI Pixel Office
-          </h1>
-          <p className="text-xs text-slate-400">
-            Multi-Agent Virtual Software House • Gemini-First Modular Stack
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <WorkerStatusBadge
-            supabaseConfigured={supabaseConfigured}
-            isWorkerOnline={isWorkerOnline}
+    <main className="relative h-screen w-screen overflow-hidden bg-[#020617]">
+      {/* FULLSCREEN OFFICE STAGE */}
+      <div className="h-full w-full">
+        {viewMode === 'pixel' ? (
+          <OfficeCanvasLoader
+            agentStates={agentStates}
+            activeTaskStatus={activeTask?.status ?? 'IDLE'}
+            fullscreen
           />
-          {ownerEmail ? (
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs text-sky-300">
-              👤 {ownerEmail}
-            </span>
-          ) : (
-            <Link
-              href="/login"
-              className="rounded-full bg-sky-600 px-3.5 py-1 text-xs font-semibold text-white hover:bg-sky-500"
-            >
-              🔐 Login Owner
-            </Link>
-          )}
+        ) : (
+          <div className="flex h-full w-full items-center justify-center overflow-y-auto p-6">
+            <div className="w-full max-w-4xl">
+              <OfficeStagePreview agentStates={agentStates} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* FLOATING TOP-RIGHT STATUS & MODE BAR */}
+      <header className="fixed right-4 top-4 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-950/85 px-3 py-2 shadow-xl backdrop-blur-md">
+        <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setViewMode('pixel')}
+            className={`rounded-md px-2 py-1 font-medium transition ${
+              viewMode === 'pixel'
+                ? 'bg-sky-600 text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            🕹️ 2D
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('grid')}
+            className={`rounded-md px-2 py-1 font-medium transition ${
+              viewMode === 'grid'
+                ? 'bg-sky-600 text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            📋 Grid
+          </button>
         </div>
+
+        <WorkerStatusBadge
+          supabaseConfigured={supabaseConfigured}
+          isWorkerOnline={isWorkerOnline}
+        />
+
+        {ownerEmail ? (
+          <span className="hidden rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-300 md:inline-flex">
+            👤 {ownerEmail}
+          </span>
+        ) : (
+          <Link
+            href="/login"
+            className="rounded-full bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+          >
+            🔐 Login
+          </Link>
+        )}
       </header>
 
-      {/* Main Grid: Stage + Command Console (Kiri) & Roster + Telemetry (Kanan) */}
-      <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className="flex flex-col gap-4 lg:col-span-8">
-          <div className="flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('pixel')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                viewMode === 'pixel'
-                  ? 'bg-sky-600 text-white'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              🕹️ 2D Pixel Office
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                viewMode === 'grid'
-                  ? 'bg-sky-600 text-white'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              📋 Zone Grid
-            </button>
-          </div>
-
-          {viewMode === 'pixel' ? (
-            <OfficeCanvasLoader
-              agentStates={agentStates}
-              activeTaskStatus={activeTask?.status ?? 'IDLE'}
-            />
+      {/* COLLAPSIBLE LEFT HUD PANEL + FLOATING ARROW TOGGLE */}
+      <aside
+        className={`fixed bottom-0 left-0 top-0 z-30 flex w-[390px] max-w-[88vw] flex-col border-r border-slate-800/90 bg-slate-950/90 shadow-2xl backdrop-blur-md transition-transform duration-300 ease-out ${
+          isLeftHudOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Tombol Panah Hide / Unhide Menempel di Sisi Kanan Panel */}
+        <button
+          type="button"
+          onClick={() => setIsLeftHudOpen((v) => !v)}
+          title={
+            isLeftHudOpen
+              ? 'Sembunyikan Panel (Mode Fullscreen)'
+              : 'Tampilkan Panel Kontrol & Log'
+          }
+          className="group absolute -right-10 top-1/2 flex h-16 w-10 -translate-y-1/2 items-center justify-center rounded-r-xl border border-l-0 border-slate-700/90 bg-slate-950/90 text-slate-300 shadow-xl backdrop-blur-md transition hover:bg-slate-900 hover:text-white"
+        >
+          {isLeftHudOpen ? (
+            <ChevronLeft className="h-5 w-5" />
           ) : (
-            <OfficeStagePreview agentStates={agentStates} />
+            <div className="relative flex items-center justify-center">
+              <ChevronRight className="h-5 w-5" />
+              {needsBossAttention ? (
+                <span className="absolute -right-1 -top-2 h-2.5 w-2.5 animate-ping rounded-full bg-amber-400" />
+              ) : null}
+              {needsBossAttention ? (
+                <span className="absolute -right-1 -top-2 h-2.5 w-2.5 rounded-full bg-amber-400" />
+              ) : null}
+            </div>
           )}
+        </button>
 
+        {/* Brand Header Panel Kiri */}
+        <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3.5">
+          <div>
+            <h1 className="text-sm font-bold tracking-tight text-white">
+              🕹️ AI Pixel Office
+            </h1>
+            <p className="text-[11px] text-slate-400">
+              Command Center • Gemini-First Stack
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsLeftHudOpen(false)}
+            className="rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-[11px] text-slate-400 hover:text-white"
+          >
+            Fullscreen ◀
+          </button>
+        </div>
+
+        {/* Konten Panel Kiri (Scrollable) */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
           <CommandInputBar
             projects={projects}
             selectedProjectId={selectedProjectId}
@@ -151,10 +206,9 @@ export default function OfficeDashboardPage() {
               )
             }
           />
-          <PlanApprovalPanel task={activeTask} steps={activeSteps} />
-        </section>
 
-        <aside className="flex flex-col gap-4 lg:col-span-4">
+          <PlanApprovalPanel task={activeTask} steps={activeSteps} />
+
           <TokenMeterBar
             inputTokens={Math.max(
               tokenStats.inputTokens,
@@ -170,11 +224,11 @@ export default function OfficeDashboardPage() {
             )}
           />
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5">
+            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
               👥 Tim Karyawan AI (4 Staff)
             </h3>
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {DEFAULT_OFFICE_STAFF.map((agent) => {
                 const st = agentStates[agent.id];
                 return (
@@ -195,8 +249,8 @@ export default function OfficeDashboardPage() {
             </div>
           </div>
 
-          <div className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
               📡 Live Event Stream
             </h3>
             {recentEvents.length === 0 ? (
@@ -220,8 +274,9 @@ export default function OfficeDashboardPage() {
               </ul>
             )}
           </div>
-        </aside>
-      </div>
+        </div>
+      </aside>
+
       {inspectedAgent ? (
         <AgentInspectorDrawer
           agent={inspectedAgent}

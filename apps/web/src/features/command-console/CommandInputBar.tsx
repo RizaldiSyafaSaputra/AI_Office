@@ -52,11 +52,11 @@ export function CommandInputBar({
         <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           💻 Web Command Console (Sinkron dengan Telegram)
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-1.5">
           <select
             value={selectedProjectId}
             onChange={(e) => onSelectProject(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 focus:border-sky-500 focus:outline-none"
+            className="min-w-0 flex-1 truncate rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 focus:border-sky-500 focus:outline-none"
           >
             {projects.length === 0 ? (
               <option value="">Belum ada project di Supabase</option>

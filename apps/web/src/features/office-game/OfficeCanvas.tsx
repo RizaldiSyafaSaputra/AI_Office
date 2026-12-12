@@ -11,11 +11,13 @@ import { OfficeScene } from './scenes/OfficeScene';
 export interface OfficeCanvasProps {
   agentStates: Record<string, LiveAgentRuntimeState>;
   activeTaskStatus?: TaskStatus | 'IDLE';
+  fullscreen?: boolean;
 }
 
 export default function OfficeCanvas({
   agentStates,
   activeTaskStatus = 'IDLE',
+  fullscreen = true,
 }: OfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const demoTimersRef = useRef<number[]>([]);
@@ -111,7 +113,6 @@ export default function OfficeCanvas({
       demoTimersRef.current.push(id);
     };
 
-    // Tahap 1: Rapat di Meeting Room
     for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
       gameEventBus.emit('AGENT_STATE_SYNC', {
         agentId: id,
@@ -124,7 +125,6 @@ export default function OfficeCanvas({
       });
     }
 
-    // Tahap 2: Jalan ke Meja Kerja masing-masing
     schedule(3200, () => {
       gameEventBus.emit('AGENT_STATE_SYNC', {
         agentId: 'manager',
@@ -152,7 +152,6 @@ export default function OfficeCanvas({
       });
     });
 
-    // Tahap 3: Bima cek build di Server Rack
     schedule(7000, () => {
       gameEventBus.emit('AGENT_STATE_SYNC', {
         agentId: 'backend',
@@ -162,7 +161,6 @@ export default function OfficeCanvas({
       });
     });
 
-    // Tahap 4: Rayakan & kembali santai ke Lounge
     schedule(10200, () => {
       for (const id of ['manager', 'researcher', 'frontend', 'backend']) {
         gameEventBus.emit('AGENT_STATE_SYNC', {
@@ -187,67 +185,69 @@ export default function OfficeCanvas({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-3 shadow-xl">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-100">
-            🕹️ Kantor 2D Pixel Art (Phaser 3 + EasyStar.js)
-          </h2>
-          <p className="text-xs text-slate-400">
-            Karakter berjalan otomatis melewati pintu &amp; memutari meja secara
-            real-time
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center rounded-md border border-slate-700 bg-slate-900 text-[11px]">
-            <button
-              type="button"
-              onClick={() =>
-                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'OUT' })
-              }
-              className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
-              title="Zoom Out"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'RESET' })
-              }
-              className="border-x border-slate-700 px-2 py-1 font-mono text-slate-300 hover:bg-slate-800"
-              title="Reset Zoom 100%"
-            >
-              {Math.round(zoomLevel * 100)}%
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'IN' })
-              }
-              className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
-              title="Zoom In"
-            >
-              +
-            </button>
-          </div>
+    <div
+      className={
+        fullscreen
+          ? 'relative h-full w-full overflow-hidden bg-[#020617]'
+          : 'relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-3 shadow-xl'
+      }
+    >
+      {/* Floating Controls (Zoom + Demo + Ready) di pojok kanan bawah agar bersih & minimalis */}
+      <div className="pointer-events-auto fixed bottom-4 right-4 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-md">
+        <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/90 text-[11px]">
           <button
             type="button"
-            disabled={!sceneReady || demoRunning}
-            onClick={runZeroTokenDemo}
-            className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-45"
+            onClick={() =>
+              gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'OUT' })
+            }
+            className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+            title="Zoom Out"
           >
-            {demoRunning ? '🎬 Demo Berjalan...' : '🎮 Tes Animasi (0 Token)'}
+            −
           </button>
-          <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
-            {sceneReady ? 'Phaser Ready' : 'Loading...'}
-          </span>
+          <button
+            type="button"
+            onClick={() =>
+              gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'RESET' })
+            }
+            className="border-x border-slate-700/80 px-2 py-1 font-mono text-slate-200 hover:bg-slate-800"
+            title="Reset Zoom 100%"
+          >
+            {Math.round(zoomLevel * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              gameEventBus.emit('CAMERA_ZOOM_COMMAND', { action: 'IN' })
+            }
+            className="px-2 py-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+            title="Zoom In"
+          >
+            +
+          </button>
         </div>
+
+        <button
+          type="button"
+          disabled={!sceneReady || demoRunning}
+          onClick={runZeroTokenDemo}
+          className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-45"
+        >
+          {demoRunning ? '🎬 Demo...' : '🎮 Tes Animasi'}
+        </button>
+
+        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300">
+          {sceneReady ? 'Ready' : '...'}
+        </span>
       </div>
 
       <div
         ref={containerRef}
-        className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-slate-800/80 bg-[#020617]"
+        className={
+          fullscreen
+            ? 'h-full w-full bg-[#020617]'
+            : 'aspect-[16/10] w-full overflow-hidden rounded-xl border border-slate-800/80 bg-[#020617]'
+        }
       />
     </div>
   );
