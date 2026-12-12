@@ -5,7 +5,15 @@ import * as Phaser from 'phaser';
 import { useEffect, useRef, useState } from 'react';
 import type { LiveAgentRuntimeState } from '@/hooks/useOfficeRealtime';
 import { gameEventBus } from './bridge/GameEventBus';
-import { CANVAS_HEIGHT, CANVAS_WIDTH } from './config/officeMap.config';
+import {
+  type FloorNumber,
+  MAX_CHARACTERS_PER_FLOOR,
+} from './config/npcRoster.config';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  FLOOR_METADATA,
+} from './config/officeMap.config';
 import { OfficeScene } from './scenes/OfficeScene';
 
 export interface OfficeCanvasProps {
@@ -25,6 +33,12 @@ export default function OfficeCanvas({
   const [demoRunning, setDemoRunning] = useState(false);
   const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [activeFloor, setActiveFloor] = useState<FloorNumber>(1);
+  const [floorCounts, setFloorCounts] = useState<Record<FloorNumber, number>>({
+    1: 10,
+    2: 10,
+    3: 0,
+  });
 
   useEffect(() => {
     const unsubReady = gameEventBus.on('SCENE_READY', () => {
@@ -33,12 +47,20 @@ export default function OfficeCanvas({
     const unsubZoom = gameEventBus.on('CAMERA_ZOOM_CHANGED', ({ zoom }) => {
       setZoomLevel(zoom);
     });
+    const unsubFloor = gameEventBus.on(
+      'FLOOR_OCCUPANCY_SYNC',
+      ({ activeFloor: nextActive, counts }) => {
+        setActiveFloor(nextActive);
+        setFloorCounts(counts);
+      },
+    );
 
     const el = containerRef.current;
     if (!el) {
       return () => {
         unsubReady();
         unsubZoom();
+        unsubFloor();
       };
     }
 
@@ -79,6 +101,7 @@ export default function OfficeCanvas({
     return () => {
       unsubReady();
       unsubZoom();
+      unsubFloor();
       el.removeEventListener('wheel', handleWheel);
       demoTimersRef.current.forEach((id) => window.clearTimeout(id));
       demoTimersRef.current = [];
@@ -105,9 +128,16 @@ export default function OfficeCanvas({
     gameEventBus.emit('SERVER_STATUS_SYNC', { status: activeTaskStatus });
   }, [sceneReady, activeTaskStatus]);
 
+  function changeFloor(nextFloor: FloorNumber) {
+    if (!sceneReady) return;
+    setActiveFloor(nextFloor);
+    gameEventBus.emit('FLOOR_CHANGE_COMMAND', { floor: nextFloor });
+  }
+
   function runZeroTokenDemo() {
     if (!sceneReady || demoRunning) return;
     setDemoRunning(true);
+    changeFloor(1);
 
     const schedule = (ms: number, fn: () => void) => {
       const id = window.setTimeout(fn, ms);
@@ -206,8 +236,37 @@ export default function OfficeCanvas({
           : 'relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-3 shadow-xl'
       }
     >
-      {/* Floating Controls (Zoom + Demo + Ready) di pojok kanan bawah agar bersih & minimalis */}
+      {/* Floating Controls (Lantai + Zoom + Demo + Ready) di pojok kanan bawah agar bersih & tidak menutup ruangan */}
       <div className="pointer-events-auto fixed bottom-4 right-4 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-md">
+        <div
+          className="flex items-center gap-0.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5 text-[11px]"
+          title={FLOOR_METADATA[activeFloor].title}
+        >
+          {([1, 2, 3] as const).map((floorNum) => {
+            const isCurrent = activeFloor === floorNum;
+            const count = floorCounts[floorNum] ?? 0;
+            return (
+              <button
+                key={floorNum}
+                type="button"
+                disabled={!sceneReady}
+                onClick={() => changeFloor(floorNum)}
+                className={`rounded-md px-1.5 py-0.5 font-medium transition ${
+                  isCurrent
+                    ? 'bg-sky-500/25 text-sky-200'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                }`}
+                title={`${FLOOR_METADATA[floorNum].title} (${count}/${MAX_CHARACTERS_PER_FLOOR} karakter)`}
+              >
+                L{floorNum}{' '}
+                <span className="font-mono text-[10px] opacity-75">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/90 text-[11px]">
           <button
             type="button"

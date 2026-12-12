@@ -1,9 +1,14 @@
 import type * as Phaser from 'phaser';
+import {
+  MAX_CHARACTERS_PER_FLOOR,
+  type FloorNumber,
+} from '../config/npcRoster.config';
+import { STAIRS_PORTAL_TILE } from '../config/officeMap.config';
 import type { BaseCharacterSprite } from '../entities/BaseCharacterSprite';
 import {
-  AMBIENT_CHAT_SPOTS,
   AMBIENT_DIALOGUE_SCRIPTS,
-  AMBIENT_WANDER_SPOTS,
+  FLOOR_CHAT_SPOTS,
+  FLOOR_WANDER_SPOTS,
   type AmbientDialogueScript,
 } from './ambientScripts';
 import type { PathfinderSystem } from './PathfinderSystem';
@@ -14,9 +19,11 @@ function pickRandom<T>(arr: readonly T[]): T | undefined {
 }
 
 /**
- * Sistem kehidupan kantor otomatis saat karakter berstatus IDLE (0 Token Gemini).
- * Menjalankan jalan santai di lorong/kantor dan diskusi berpasangan (watercooler chat),
- * serta langsung berhenti (auto-preempt) begitu ada tugas nyata masuk.
+ * Sistem kehidupan gedung 3 lantai otomatis (0 Token Gemini):
+ * - Semua 4 AI Utama & 16 NPC memiliki aktivitas mandiri di lantainya masing-masing.
+ * - Karakter L1 & L2 dapat naik-turun tangga secara acak ke Lantai 3 (Rooftop Chill)
+ *   atau mengunjungi lantai lain dengan batas ketat maksimal 10 karakter per lantai.
+ * - Durasi istirahat (6.5–9.5 dtk) & diskusi (3.5 dtk/giliran) dibuat lebih santai & hidup.
  */
 export class AmbientLifeSystem {
   private readonly realTaskBusy = new Set<string>();
@@ -30,20 +37,24 @@ export class AmbientLifeSystem {
     private readonly scene: Phaser.Scene,
     private readonly pathfinder: PathfinderSystem,
     private readonly characters: Map<string, BaseCharacterSprite>,
+    private readonly characterFloors: Map<string, FloorNumber>,
+    private readonly homeFloors: Map<string, FloorNumber>,
+    private readonly onFloorChanged: (agentId: string, nextFloor: FloorNumber) => void,
   ) {}
 
   start(): void {
     if (this.destroyed) return;
 
-    // Tick pertama cepat (2.2 detik) supaya kantor langsung terasa hidup
-    this.scheduleOnce(2200, () => {
+    // Tick awal cepat (1.8 detik) agar langsung terlihat hidup di semua lantai
+    this.scheduleOnce(1800, () => {
       if (this.enabled && !this.destroyed) {
+        this.runAmbientTick();
         this.runAmbientTick();
       }
     });
 
     this.loopTimer = this.scene.time.addEvent({
-      delay: 5800,
+      delay: 3600,
       loop: true,
       callback: () => {
         if (this.enabled && !this.destroyed) {
@@ -65,10 +76,6 @@ export class AmbientLifeSystem {
     }
   }
 
-  /**
-   * Dipanggil oleh OfficeScene setiap kali AGENT_STATE_SYNC datang.
-   * Jika agent sedang mengerjakan tugas nyata (bukan IDLE), langsung preempt aktivitas ambient.
-   */
   setAgentRealTaskBusy(agentId: string, isBusy: boolean): void {
     if (isBusy) {
       this.realTaskBusy.add(agentId);
@@ -76,6 +83,14 @@ export class AmbientLifeSystem {
     } else {
       this.realTaskBusy.delete(agentId);
     }
+  }
+
+  countOnFloor(floor: FloorNumber): number {
+    let count = 0;
+    for (const f of this.characterFloors.values()) {
+      if (f === floor) count += 1;
+    }
+    return count;
   }
 
   destroy(): void {
@@ -90,10 +105,14 @@ export class AmbientLifeSystem {
     this.realTaskBusy.clear();
   }
 
-  private getAvailableIdleAgentIds(): string[] {
+  private getAvailableIdleAgentsOnFloor(floor: FloorNumber): string[] {
     const ids: string[] = [];
-    for (const id of this.characters.keys()) {
-      if (!this.realTaskBusy.has(id) && !this.ambientBusy.has(id)) {
+    for (const [id, f] of this.characterFloors.entries()) {
+      if (
+        f === floor &&
+        !this.realTaskBusy.has(id) &&
+        !this.ambientBusy.has(id)
+      ) {
         ids.push(id);
       }
     }
@@ -101,42 +120,153 @@ export class AmbientLifeSystem {
   }
 
   private runAmbientTick(): void {
-    const idleIds = this.getAvailableIdleAgentIds();
-    if (idleIds.length === 0) return;
+    // Pilih lantai secara acak yang punya karakter idle
+    const floors: FloorNumber[] = [1, 2, 3].sort(() => Math.random() - 0.5) as FloorNumber[];
+    const chosenFloor = floors.find(
+      (f) => this.getAvailableIdleAgentsOnFloor(f).length > 0,
+    );
+    if (!chosenFloor) return;
 
-    // 48% peluang diskusi berpasangan jika minimal 2 karakter sedang santai
-    if (idleIds.length >= 2 && Math.random() < 0.48) {
+    const idleIds = this.getAvailableIdleAgentsOnFloor(chosenFloor);
+    const roll = Math.random();
+
+    // 1. Pindah lantai lewat Tangga (~30% peluang, jaga maks 10 karakter per lantai)
+    if (roll < 0.3) {
+      const moverId = pickRandom(idleIds);
+      if (moverId) {
+        const destFloor = this.pickDestinationFloor(moverId, chosenFloor);
+        if (destFloor && this.countOnFloor(destFloor) < MAX_CHARACTERS_PER_FLOOR) {
+          this.startCrossFloorTravel(moverId, chosenFloor, destFloor);
+          return;
+        }
+      }
+    }
+
+    // 2. Diskusi Berpasangan (~38% peluang jika minimal 2 karakter idle di lantai ini)
+    if (idleIds.length >= 2 && roll < 0.68) {
       const shuffled = [...idleIds].sort(() => Math.random() - 0.5);
-      const firstId = shuffled[0];
-      const secondId = shuffled[1];
-      if (firstId && secondId) {
-        this.startPairChat(firstId, secondId);
+      const a = shuffled[0];
+      const b = shuffled[1];
+      if (a && b) {
+        this.startPairChat(a, b, chosenFloor);
         return;
       }
     }
 
-    // Sisanya: 1 karakter berjalan santai ke titik menarik
+    // 3. Jalan santai & istirahat agak lama di lantai saat ini
     const chosenId = pickRandom(idleIds);
     if (chosenId) {
-      this.startSoloWander(chosenId);
+      this.startSoloWander(chosenId, chosenFloor);
     }
   }
 
-  private startSoloWander(agentId: string): void {
+  private pickDestinationFloor(
+    agentId: string,
+    currentFloor: FloorNumber,
+  ): FloorNumber | null {
+    const home = this.homeFloors.get(agentId) ?? 1;
+
+    if (currentFloor === 3) {
+      // Dari Rooftop kembali ke lantai kerja asal (atau mampir ke lantai lain)
+      return Math.random() < 0.78 ? home : home === 1 ? 2 : 1;
+    }
+
+    // Dari L1 atau L2: 75% naik ke L3 Rooftop Chill, 25% mampir antar L1 <-> L2
+    if (Math.random() < 0.75) {
+      return 3;
+    }
+    return currentFloor === 1 ? 2 : 1;
+  }
+
+  private startCrossFloorTravel(
+    agentId: string,
+    fromFloor: FloorNumber,
+    toFloor: FloorNumber,
+  ): void {
     const char = this.characters.get(agentId);
-    const spot = pickRandom(AMBIENT_WANDER_SPOTS);
+    if (!char) return;
+
+    this.ambientBusy.add(agentId);
+    const travelMsg =
+      toFloor === 3
+        ? 'Naik ke Rooftop Chill 🌿'
+        : toFloor > fromFloor
+          ? `Naik tangga ke L${toFloor} ⬆️`
+          : `Turun tangga ke L${toFloor} ⬇️`;
+
+    void this.pathfinder
+      .findTilePath(char.getTileCoord(), STAIRS_PORTAL_TILE, fromFloor)
+      .then((pathToStairs) => {
+        if (this.destroyed || !this.enabled || this.realTaskBusy.has(agentId)) {
+          this.ambientBusy.delete(agentId);
+          return;
+        }
+
+        char.walkAlongPath(pathToStairs, 'IDLE', travelMsg, () => {
+          if (
+            this.destroyed ||
+            !this.enabled ||
+            this.realTaskBusy.has(agentId) ||
+            this.countOnFloor(toFloor) >= MAX_CHARACTERS_PER_FLOOR
+          ) {
+            this.ambientBusy.delete(agentId);
+            return;
+          }
+
+          // Pindah lantai!
+          this.characterFloors.set(agentId, toFloor);
+          char.teleportToTile(STAIRS_PORTAL_TILE);
+          this.onFloorChanged(agentId, toFloor);
+
+          // Jalan ke titik santai di lantai tujuan dan istirahat agak lama
+          const destSpot = pickRandom(FLOOR_WANDER_SPOTS[toFloor]);
+          if (!destSpot) {
+            this.ambientBusy.delete(agentId);
+            return;
+          }
+
+          void this.pathfinder
+            .findTilePath(STAIRS_PORTAL_TILE, destSpot.tile, toFloor)
+            .then((destPath) => {
+              if (
+                this.destroyed ||
+                !this.enabled ||
+                this.realTaskBusy.has(agentId)
+              ) {
+                this.ambientBusy.delete(agentId);
+                return;
+              }
+
+              char.walkAlongPath(destPath, 'IDLE', destSpot.thought, () => {
+                if (this.destroyed || this.realTaskBusy.has(agentId)) {
+                  this.ambientBusy.delete(agentId);
+                  return;
+                }
+                char.showAmbientBubble(`💭 ${destSpot.thought}`);
+                const lingerMs = 7000 + Math.floor(Math.random() * 2600);
+                this.scheduleOnce(lingerMs, () => {
+                  if (!this.destroyed && !this.realTaskBusy.has(agentId)) {
+                    char.clearAmbientBubble();
+                  }
+                  this.ambientBusy.delete(agentId);
+                });
+              });
+            });
+        });
+      });
+  }
+
+  private startSoloWander(agentId: string, floor: FloorNumber): void {
+    const char = this.characters.get(agentId);
+    const spot = pickRandom(FLOOR_WANDER_SPOTS[floor]);
     if (!char || !spot) return;
 
     this.ambientBusy.add(agentId);
 
     void this.pathfinder
-      .findTilePath(char.getTileCoord(), spot.tile)
+      .findTilePath(char.getTileCoord(), spot.tile, floor)
       .then((path) => {
-        if (
-          this.destroyed ||
-          !this.enabled ||
-          this.realTaskBusy.has(agentId)
-        ) {
+        if (this.destroyed || !this.enabled || this.realTaskBusy.has(agentId)) {
           this.ambientBusy.delete(agentId);
           return;
         }
@@ -148,7 +278,9 @@ export class AmbientLifeSystem {
           }
 
           char.showAmbientBubble(`💭 ${spot.thought}`);
-          this.scheduleOnce(3400, () => {
+          // Durasi istirahat / menikmati suasana dibuat lebih lama (6.5 - 9 detik)
+          const lingerMs = 6500 + Math.floor(Math.random() * 2500);
+          this.scheduleOnce(lingerMs, () => {
             if (!this.destroyed && !this.realTaskBusy.has(agentId)) {
               char.clearAmbientBubble();
             }
@@ -158,13 +290,17 @@ export class AmbientLifeSystem {
       });
   }
 
-  private startPairChat(agentAId: string, agentBId: string): void {
+  private startPairChat(
+    agentAId: string,
+    agentBId: string,
+    floor: FloorNumber,
+  ): void {
     const charA = this.characters.get(agentAId);
     const charB = this.characters.get(agentBId);
-    const spot = pickRandom(AMBIENT_CHAT_SPOTS);
+    const spot = pickRandom(FLOOR_CHAT_SPOTS[floor]);
     if (!charA || !charB || !spot) return;
 
-    const script = this.pickDialogueForPair(agentAId, agentBId);
+    const script = this.pickDialogueForPair(agentAId, agentBId, floor);
     if (!script) return;
 
     this.ambientBusy.add(agentAId);
@@ -186,13 +322,13 @@ export class AmbientLifeSystem {
         return;
       }
 
-      // Saling berhadapan di koridor/lounge
       charA.faceTowardsCol(spot.right.col);
       charB.faceTowardsCol(spot.left.col);
 
-      // Putar dialog bergantian 2-3 giliran
+      // Durasi tiap giliran obrolan 3.5 detik (total ~11-15 detik agar terasa hidup!)
+      const turnDurationMs = 3500;
       script.turns.forEach((turn, idx) => {
-        this.scheduleOnce(idx * 2500 + 250, () => {
+        this.scheduleOnce(idx * turnDurationMs + 300, () => {
           if (
             this.destroyed ||
             !this.enabled ||
@@ -201,7 +337,6 @@ export class AmbientLifeSystem {
           ) {
             return;
           }
-
           const speaker = turn.speaker === 0 ? charA : charB;
           const listener = turn.speaker === 0 ? charB : charA;
           listener.clearAmbientBubble();
@@ -209,7 +344,7 @@ export class AmbientLifeSystem {
         });
       });
 
-      const totalDuration = script.turns.length * 2500 + 1800;
+      const totalDuration = script.turns.length * turnDurationMs + 2200;
       this.scheduleOnce(totalDuration, () => {
         if (!this.destroyed) {
           if (!this.realTaskBusy.has(agentAId)) charA.clearAmbientBubble();
@@ -221,7 +356,7 @@ export class AmbientLifeSystem {
     };
 
     void this.pathfinder
-      .findTilePath(charA.getTileCoord(), spot.left)
+      .findTilePath(charA.getTileCoord(), spot.left, floor)
       .then((pathA) => {
         if (this.destroyed || !this.enabled || this.realTaskBusy.has(agentAId)) {
           this.ambientBusy.delete(agentAId);
@@ -231,7 +366,7 @@ export class AmbientLifeSystem {
       });
 
     void this.pathfinder
-      .findTilePath(charB.getTileCoord(), spot.right)
+      .findTilePath(charB.getTileCoord(), spot.right, floor)
       .then((pathB) => {
         if (this.destroyed || !this.enabled || this.realTaskBusy.has(agentBId)) {
           this.ambientBusy.delete(agentBId);
@@ -244,6 +379,7 @@ export class AmbientLifeSystem {
   private pickDialogueForPair(
     idA: string,
     idB: string,
+    floor: FloorNumber,
   ): AmbientDialogueScript | undefined {
     const exactMatch = AMBIENT_DIALOGUE_SCRIPTS.filter(
       (s) =>
@@ -251,12 +387,20 @@ export class AmbientLifeSystem {
         ((s.preferredPair[0] === idA && s.preferredPair[1] === idB) ||
           (s.preferredPair[0] === idB && s.preferredPair[1] === idA)),
     );
-
     if (exactMatch.length > 0 && Math.random() < 0.7) {
       return pickRandom(exactMatch);
     }
 
-    const generic = AMBIENT_DIALOGUE_SCRIPTS.filter((s) => !s.preferredPair);
+    const floorMatches = AMBIENT_DIALOGUE_SCRIPTS.filter(
+      (s) => s.floorHint === floor,
+    );
+    if (floorMatches.length > 0 && Math.random() < 0.65) {
+      return pickRandom(floorMatches);
+    }
+
+    const generic = AMBIENT_DIALOGUE_SCRIPTS.filter(
+      (s) => !s.preferredPair && !s.floorHint,
+    );
     return pickRandom(generic) ?? AMBIENT_DIALOGUE_SCRIPTS[0];
   }
 

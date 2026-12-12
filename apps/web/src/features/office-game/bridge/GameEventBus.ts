@@ -4,6 +4,7 @@ import type {
   OfficeZoneTarget,
   TaskStatus,
 } from '@office/contracts';
+import type { FloorNumber } from '../config/npcRoster.config';
 
 export type BossInteractionType = 'praise' | 'scold' | 'coffee' | 'greet';
 
@@ -34,6 +35,13 @@ export type GameBusEventMap = {
   };
   AMBIENT_LIFE_TOGGLE: {
     enabled: boolean;
+  };
+  FLOOR_CHANGE_COMMAND: {
+    floor: FloorNumber;
+  };
+  FLOOR_OCCUPANCY_SYNC: {
+    activeFloor: FloorNumber;
+    counts: Record<FloorNumber, number>;
   };
   SCENE_READY: {
     cols: number;

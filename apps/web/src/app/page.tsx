@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { CommandInputBar } from '@/features/command-console/CommandInputBar';
 import { PlanApprovalPanel } from '@/features/command-console/PlanApprovalPanel';
 import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
+import { OFFICE_NPC_ROSTER } from '@/features/office-game/config/npcRoster.config';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
 import { OfficeStagePreview } from '@/features/office-game/OfficeStagePreview';
 import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
@@ -36,10 +37,13 @@ export default function OfficeDashboardPage() {
   const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'pixel' | 'grid'>('pixel');
   const [isLeftHudOpen, setIsLeftHudOpen] = useState(true);
+  const [isTopBarExpanded, setIsTopBarExpanded] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
   const [agentMorales, setAgentMorales] = useState<Record<string, number>>(() =>
-    Object.fromEntries(DEFAULT_OFFICE_STAFF.map((a) => [a.id, 85])),
+    Object.fromEntries(
+      [...DEFAULT_OFFICE_STAFF, ...OFFICE_NPC_ROSTER].map((a) => [a.id, 85]),
+    ),
   );
   const { activeTask, activeSteps } = useActiveTask(selectedProjectId);
 
@@ -76,7 +80,9 @@ export default function OfficeDashboardPage() {
   }, []);
 
   const inspectedAgent = inspectedAgentId
-    ? (DEFAULT_OFFICE_STAFF.find((a) => a.id === inspectedAgentId) ?? null)
+    ? ([...DEFAULT_OFFICE_STAFF, ...OFFICE_NPC_ROSTER].find(
+        (a) => a.id === inspectedAgentId,
+      ) ?? null)
     : null;
 
   const needsBossAttention =
@@ -133,49 +139,77 @@ export default function OfficeDashboardPage() {
         )}
       </div>
 
-      {/* FLOATING TOP-RIGHT STATUS & MODE BAR */}
-      <header className="fixed right-4 top-4 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-950/85 px-3 py-2 shadow-xl backdrop-blur-md">
-        <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
-          <button
-            type="button"
-            onClick={() => setViewMode('pixel')}
-            className={`rounded-md px-2 py-1 font-medium transition ${
-              viewMode === 'pixel'
-                ? 'bg-sky-600 text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            🕹️ 2D
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            className={`rounded-md px-2 py-1 font-medium transition ${
-              viewMode === 'grid'
-                ? 'bg-sky-600 text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            📋 Grid
-          </button>
-        </div>
+      {/* COLLAPSIBLE TOP-RIGHT STATUS & MODE BAR (Default ringkas agar tidak menutup ruangan atas) */}
+      <header className="fixed right-3 top-3 z-20 flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 px-2 py-1.5 shadow-xl backdrop-blur-md">
+        {isTopBarExpanded ? (
+          <>
+            <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setViewMode('pixel')}
+                className={`rounded-md px-2 py-1 font-medium transition ${
+                  viewMode === 'pixel'
+                    ? 'bg-sky-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                🕹️ 2D
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`rounded-md px-2 py-1 font-medium transition ${
+                  viewMode === 'grid'
+                    ? 'bg-sky-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                📋 Grid
+              </button>
+            </div>
 
-        <WorkerStatusBadge
-          supabaseConfigured={supabaseConfigured}
-          isWorkerOnline={isWorkerOnline}
-        />
+            <WorkerStatusBadge
+              supabaseConfigured={supabaseConfigured}
+              isWorkerOnline={isWorkerOnline}
+            />
 
-        {ownerEmail ? (
-          <span className="hidden rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-300 md:inline-flex">
-            👤 {ownerEmail}
-          </span>
+            {ownerEmail ? (
+              <span className="hidden rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-300 md:inline-flex">
+                👤 {ownerEmail}
+              </span>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-full bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+              >
+                🔐 Login
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsTopBarExpanded(false)}
+              title="Ciutkan Status Bar"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
         ) : (
-          <Link
-            href="/login"
-            className="rounded-full bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+          <button
+            type="button"
+            onClick={() => setIsTopBarExpanded(true)}
+            title="Buka Status Worker, Mode 2D/Grid & Akun"
+            className="flex items-center gap-2 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-slate-900"
           >
-            🔐 Login
-          </Link>
+            <ChevronLeft className="h-3.5 w-3.5 text-slate-400" />
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isWorkerOnline ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+            <span>{isWorkerOnline ? 'Online' : 'Offline'}</span>
+          </button>
         )}
       </header>
 

@@ -244,6 +244,26 @@ export class BaseCharacterSprite {
     return { ...this.currentTile };
   }
 
+  setFloorVisibility(visible: boolean): void {
+    if (!this.isAlive()) return;
+    if (!visible) {
+      this.closeActionBubble();
+    }
+    this.container.setVisible(visible);
+  }
+
+  teleportToTile(tile: TileCoord): void {
+    if (!this.isAlive()) return;
+    this.walkToken += 1;
+    this.stopAllTweens();
+    this.currentTile = { ...tile };
+    this.container.setPosition(
+      tile.col * TILE_SIZE + TILE_SIZE / 2,
+      tile.row * TILE_SIZE + TILE_SIZE / 2,
+    );
+    this.container.setDepth(30 + tile.row);
+  }
+
   faceTowardsCol(targetCol: number): void {
     if (!this.isAlive()) return;
     if (targetCol < this.currentTile.col) {

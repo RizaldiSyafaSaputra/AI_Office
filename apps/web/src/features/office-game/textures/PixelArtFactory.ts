@@ -211,6 +211,141 @@ export function generateOfficePixelTextures(scene: Phaser.Scene): void {
     g.fillRect(8, 14, 10, 2);
     g.fillRect(8, 22, 10, 2);
   });
+
+  // 14. Lantai Rumput Taman Hijau (Lantai 3 Rooftop Garden)
+  makeTex(scene, 'floor_grass', (g) => {
+    g.fillStyle(0x14532d);
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle(0x166534);
+    g.fillRect(2, 2, 12, 12);
+    g.fillRect(16, 16, 14, 14);
+    g.fillStyle(0x22c55e);
+    g.fillRect(5, 6, 2, 3);
+    g.fillRect(22, 10, 2, 3);
+    g.fillRect(11, 23, 2, 3);
+    g.fillStyle(0xfef08a); // bunga kecil
+    g.fillRect(24, 24, 2, 2);
+  });
+
+  // 15. Lantai Studio Kreatif (Ungu-Indigo Cerah)
+  makeTex(scene, 'floor_creative', (g) => {
+    g.fillStyle(0x2e1065);
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle(0x3b0764);
+    g.fillRect(1, 1, 14, 14);
+    g.fillRect(17, 17, 14, 14);
+    g.fillStyle(0x4c1d95);
+    g.fillRect(17, 1, 14, 14);
+    g.fillRect(1, 17, 14, 14);
+  });
+
+  // 16. Lantai Arcade Neon (Gelap dengan grid magenta/cyan tipis)
+  makeTex(scene, 'floor_arcade_floor', (g) => {
+    g.fillStyle(0x1e1b4b);
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle(0x312e81);
+    g.fillRect(2, 2, 28, 28);
+    g.fillStyle(0xe879f9, 0.35);
+    g.fillRect(6, 6, 3, 3);
+    g.fillStyle(0x38bdf8, 0.35);
+    g.fillRect(22, 20, 3, 3);
+  });
+
+  // 17. Lantai Kafe Checker Hangat
+  makeTex(scene, 'floor_cafe_tile', (g) => {
+    g.fillStyle(0x422006);
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle(0x713f12);
+    g.fillRect(0, 0, 16, 16);
+    g.fillRect(16, 16, 16, 16);
+  });
+
+  // 18. Tangga Naik & Tangga Turun
+  makeTex(scene, 'furn_stairs_up', (g) => {
+    g.fillStyle(0x334155);
+    g.fillRect(2, 2, 28, 28);
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle(i % 2 === 0 ? 0x64748b : 0x94a3b8);
+      g.fillRect(4, 4 + i * 5, 24, 4);
+    }
+    g.fillStyle(0x38bdf8); // panah naik
+    g.fillTriangle(16, 6, 10, 14, 22, 14);
+  });
+
+  makeTex(scene, 'furn_stairs_down', (g) => {
+    g.fillStyle(0x1e293b);
+    g.fillRect(2, 2, 28, 28);
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle(i % 2 === 0 ? 0x475569 : 0x64748b);
+      g.fillRect(4, 4 + i * 5, 24, 4);
+    }
+    g.fillStyle(0xfbbf24); // panah turun
+    g.fillTriangle(16, 26, 10, 18, 22, 18);
+  });
+
+  // 19. Mesin Arcade Warna-Warni
+  makeTex(scene, 'furn_arcade_machine', (g) => {
+    g.fillStyle(0x701a75);
+    g.fillRect(5, 2, 22, 28);
+    g.fillStyle(0xd946ef);
+    g.fillRect(7, 4, 18, 4);
+    g.fillStyle(0x0f172a);
+    g.fillRect(7, 9, 18, 11);
+    g.fillStyle(0x38bdf8);
+    g.fillRect(9, 11, 14, 7);
+    g.fillStyle(0xfef08a);
+    g.fillRect(11, 13, 3, 3);
+    g.fillStyle(0xef4444);
+    g.fillRect(10, 22, 3, 3); // joystick
+    g.fillStyle(0x22c55e);
+    g.fillRect(18, 22, 3, 3); // tombol
+  });
+
+  // 20. Beanbag Santai Warna Cerah
+  makeTex(scene, 'furn_beanbag', (g) => {
+    g.fillStyle(0x0284c7);
+    g.fillEllipse(16, 18, 24, 20);
+    g.fillStyle(0x38bdf8);
+    g.fillEllipse(16, 15, 18, 14);
+    g.fillStyle(0xbae6fd);
+    g.fillRect(12, 11, 8, 3);
+  });
+
+  // 21. Bangku Taman Kayu
+  makeTex(scene, 'furn_park_bench', (g) => {
+    g.fillStyle(0x78350f);
+    g.fillRect(2, 8, 28, 14);
+    g.fillStyle(0xb45309);
+    g.fillRect(3, 9, 26, 4);
+    g.fillRect(3, 15, 26, 5);
+    g.fillStyle(0x1e293b);
+    g.fillRect(4, 22, 3, 6);
+    g.fillRect(25, 22, 3, 6);
+  });
+
+  // 22. Meja Kafe Bulat + Cangkir
+  makeTex(scene, 'furn_cafe_table', (g) => {
+    g.fillStyle(0x92400e);
+    g.fillEllipse(16, 16, 26, 22);
+    g.fillStyle(0xd97706);
+    g.fillEllipse(16, 15, 22, 18);
+    g.fillStyle(0xffffff);
+    g.fillRect(11, 12, 4, 4);
+    g.fillRect(18, 14, 4, 4);
+  });
+
+  // 23. Easel / Kanvas Lukis UI Studio
+  makeTex(scene, 'furn_easel', (g) => {
+    g.fillStyle(0x92400e);
+    g.fillRect(14, 4, 4, 24);
+    g.fillRect(8, 22, 16, 3);
+    g.fillStyle(0xf8fafc);
+    g.fillRect(6, 5, 20, 16);
+    g.fillStyle(0xec4899);
+    g.fillRect(8, 8, 7, 5);
+    g.fillStyle(0x38bdf8);
+    g.fillRect(16, 12, 7, 6);
+  });
 }
 
 function hexStringToNumber(hex: string, fallback = 0x38bdf8): number {
