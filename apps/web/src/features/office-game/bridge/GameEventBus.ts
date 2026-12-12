@@ -26,6 +26,9 @@ export type GameBusEventMap = {
   CAMERA_ZOOM_CHANGED: {
     zoom: number;
   };
+  AMBIENT_LIFE_TOGGLE: {
+    enabled: boolean;
+  };
   SCENE_READY: {
     cols: number;
     rows: number;

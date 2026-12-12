@@ -13,6 +13,7 @@ import {
   TILE_SIZE,
 } from '../config/officeMap.config';
 import { BaseCharacterSprite } from '../entities/BaseCharacterSprite';
+import { AmbientLifeSystem } from '../systems/AmbientLifeSystem';
 import { PathfinderSystem } from '../systems/PathfinderSystem';
 import { generateOfficePixelTextures } from '../textures/PixelArtFactory';
 
@@ -24,10 +25,13 @@ export class OfficeScene extends Phaser.Scene {
   private serverLeds: Phaser.GameObjects.Rectangle[] = [];
   private ledPhase = 0;
   private pathfinder!: PathfinderSystem;
+  private ambientLife: AmbientLifeSystem | null = null;
   private characters = new Map<string, BaseCharacterSprite>();
+  private realBusyAgents = new Set<string>();
   private unsubAgentBus: (() => void) | null = null;
   private unsubServerBus: (() => void) | null = null;
   private unsubZoomBus: (() => void) | null = null;
+  private unsubAmbientBus: (() => void) | null = null;
   private isDestroyed = false;
   private isPanning = false;
   private panStartX = 0;
@@ -49,17 +53,28 @@ export class OfficeScene extends Phaser.Scene {
     this.isDestroyed = false;
     this.pathfinder = new PathfinderSystem();
     this.spawnOfficeStaff();
+    this.ambientLife = new AmbientLifeSystem(
+      this,
+      this.pathfinder,
+      this.characters,
+    );
+    this.ambientLife.start();
     this.setupCameraZoomAndPan();
     this.bindRealtimeBridge();
 
     const cleanup = () => {
       this.isDestroyed = true;
+      this.ambientLife?.destroy();
+      this.ambientLife = null;
       this.unsubAgentBus?.();
       this.unsubAgentBus = null;
       this.unsubServerBus?.();
       this.unsubServerBus = null;
       this.unsubZoomBus?.();
       this.unsubZoomBus = null;
+      this.unsubAmbientBus?.();
+      this.unsubAmbientBus = null;
+      this.realBusyAgents.clear();
       this.characters.clear();
     };
 
@@ -146,6 +161,22 @@ export class OfficeScene extends Phaser.Scene {
       const char = this.characters.get(payload.agentId);
       if (!char) return;
 
+      const isNowBusy = payload.state !== 'IDLE';
+      const wasBusy = this.realBusyAgents.has(payload.agentId);
+
+      if (isNowBusy) {
+        this.realBusyAgents.add(payload.agentId);
+      } else {
+        this.realBusyAgents.delete(payload.agentId);
+      }
+
+      this.ambientLife?.setAgentRealTaskBusy(payload.agentId, isNowBusy);
+
+      // Jangan tarik paksa karakter saat initial sync IDLE jika memang belum sedang bertugas
+      if (!isNowBusy && !wasBusy && !payload.bubbleText) {
+        return;
+      }
+
       const zoneMap = AGENT_ZONE_TILES[payload.agentId];
       const targetTile = zoneMap?.[payload.zone];
       if (!targetTile) {
@@ -161,6 +192,13 @@ export class OfficeScene extends Phaser.Scene {
           char.walkAlongPath(path, payload.state, payload.bubbleText);
         });
     });
+
+    this.unsubAmbientBus = gameEventBus.on(
+      'AMBIENT_LIFE_TOGGLE',
+      ({ enabled }) => {
+        this.ambientLife?.setEnabled(enabled);
+      },
+    );
 
     this.unsubServerBus = gameEventBus.on('SERVER_STATUS_SYNC', ({ status }) => {
       if (this.isDestroyed || !this.sys?.isActive()) return;

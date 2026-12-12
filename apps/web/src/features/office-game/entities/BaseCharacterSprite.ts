@@ -108,6 +108,25 @@ export class BaseCharacterSprite {
     return { ...this.currentTile };
   }
 
+  faceTowardsCol(targetCol: number): void {
+    if (!this.isAlive()) return;
+    if (targetCol < this.currentTile.col) {
+      this.sprite.setFlipX(true);
+    } else if (targetCol > this.currentTile.col) {
+      this.sprite.setFlipX(false);
+    }
+  }
+
+  showAmbientBubble(text: string): void {
+    if (!this.isAlive()) return;
+    this.showBubble(text);
+  }
+
+  clearAmbientBubble(): void {
+    if (!this.isAlive()) return;
+    this.hideBubble();
+  }
+
   /**
    * Menggerakkan karakter menyusuri jalur tile dari EasyStar.js secara bertahap,
    * lalu menerapkan state akhir (WORKING / BRIEFING / IDLE / CELEBRATING) saat tiba.
@@ -125,6 +144,7 @@ export class BaseCharacterSprite {
     path: TileCoord[],
     finalState: AgentVisualState,
     bubbleText?: string,
+    onArrived?: () => void,
   ): void {
     if (!this.isAlive()) return;
     this.walkToken += 1;
@@ -134,6 +154,7 @@ export class BaseCharacterSprite {
 
     if (path.length === 0) {
       this.applyVisualState(finalState, bubbleText);
+      onArrived?.();
       return;
     }
 
@@ -145,6 +166,7 @@ export class BaseCharacterSprite {
       const target = path[index];
       if (!target) {
         this.applyVisualState(finalState, bubbleText);
+        onArrived?.();
         return;
       }
 

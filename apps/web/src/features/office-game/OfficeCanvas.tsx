@@ -23,6 +23,7 @@ export default function OfficeCanvas({
   const demoTimersRef = useRef<number[]>([]);
   const [sceneReady, setSceneReady] = useState(false);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [zoomLevel, setZoomLevel] = useState(1);
 
   useEffect(() => {
@@ -239,6 +240,23 @@ export default function OfficeCanvas({
             +
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = !ambientEnabled;
+            setAmbientEnabled(next);
+            gameEventBus.emit('AMBIENT_LIFE_TOGGLE', { enabled: next });
+          }}
+          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            ambientEnabled
+              ? 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+              : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+          }`}
+          title="Aktifkan/matikan jalan santai & obrolan otomatis saat kantor IDLE (0 token)"
+        >
+          {ambientEnabled ? '✨ Hidup: ON' : '💤 Hidup: OFF'}
+        </button>
 
         <button
           type="button"
