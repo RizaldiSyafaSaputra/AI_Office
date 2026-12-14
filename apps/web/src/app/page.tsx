@@ -21,6 +21,7 @@ import {
   type FloorNumber,
 } from '@/features/office-game/config/npcRoster.config';
 import { OfficeCanvasLoader } from '@/features/office-game/OfficeCanvasLoader';
+import { Office3DCanvasLoader } from '@/features/office-3d/Office3DCanvasLoader';
 import { OfficeSettingsModal } from '@/features/settings/OfficeSettingsModal';
 import { AgentInspectorDrawer } from '@/features/telemetry/AgentInspectorDrawer';
 import { LiveActivityFeed } from '@/features/telemetry/LiveActivityFeed';
@@ -195,31 +196,13 @@ export default function OfficeDashboardPage() {
             fullscreen
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center p-6">
-            <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-950/90 p-7 text-center shadow-2xl backdrop-blur-md">
-              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/10 text-3xl">
-                🧊
-              </div>
-              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
-                🚧 Phase 6B — Segera Hadir
-              </span>
-              <h2 className="mt-3 text-base font-bold text-white">
-                Tampilan Kantor 3D Masih Dalam Tahap Pengembangan
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Mode 3D Virtual Office (Low-Poly / Voxel dengan OrbitControl
-                360° & multi-lantai) sedang disiapkan. Sementara ini kamu bisa
-                menggunakan mode 2D Pixel Office 3 Lantai.
-              </p>
-              <button
-                type="button"
-                onClick={() => setViewMode('pixel')}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
-              >
-                🕹️ Kembali ke 2D Pixel Office
-              </button>
-            </div>
-          </div>
+          <Office3DCanvasLoader
+            residents={mergedResidents}
+            dbCharacters={officeCharacters}
+            agentStates={agentStates}
+            activeTaskStatus={activeTask?.status ?? 'IDLE'}
+            onSelectAgent={(agentId) => setInspectedAgentId(agentId)}
+          />
         )}
       </div>
 
