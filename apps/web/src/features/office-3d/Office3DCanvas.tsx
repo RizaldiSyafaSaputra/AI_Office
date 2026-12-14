@@ -4,9 +4,13 @@ import type { AgentProfile, TaskStatus } from '@office/contracts';
 import type { OfficeCharacterRow } from '@office/database';
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import {
+  gameEventBus,
+  type BossInteractionType,
+} from '@/features/office-game/bridge/GameEventBus';
 import {
   OFFICE_NPC_ROSTER,
   type FloorNumber,
@@ -15,13 +19,17 @@ import {
   AGENT_ZONE_TILES,
   FLOOR_METADATA,
 } from '@/features/office-game/config/officeMap.config';
+import { PathfinderSystem } from '@/features/office-game/systems/PathfinderSystem';
 import type { LiveAgentRuntimeState } from '@/hooks/useOfficeRealtime';
 import {
   Office3DFloorPlane,
   type WallDisplayMode,
 } from './Office3DFloorPlane';
 import { Office3DFurniture } from './Office3DFurniture';
-import { VoxelCharacter3D } from './VoxelCharacter3D';
+import {
+  VoxelCharacter3D,
+  type BossReactionPayload,
+} from './VoxelCharacter3D';
 
 export interface Office3DCanvasProps {
   residents: AgentProfile[];
@@ -33,20 +41,22 @@ export interface Office3DCanvasProps {
 
 const CORE_IDS = new Set(['manager', 'researcher', 'frontend', 'backend']);
 
-/** Wrapper animasi transisi vertikal halus saat pindah lantai di 3D */
+/** Wrapper animasi transisi vertikal halus saat pindah lantai di 3D tanpa unmount karakter */
 function AnimatedFloorGroup({
+  activeFloor,
   transitionOffset,
   children,
 }: {
+  activeFloor: FloorNumber;
   transitionOffset: number;
   children: React.ReactNode;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-  const offsetRef = useRef(transitionOffset);
+  const offsetRef = useRef(0);
 
-  if (transitionOffset !== 0 && Math.abs(offsetRef.current) < 0.01) {
+  useEffect(() => {
     offsetRef.current = transitionOffset;
-  }
+  }, [activeFloor, transitionOffset]);
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
@@ -69,7 +79,39 @@ export default function Office3DCanvas({
   const [floorAnimDir, setFloorAnimDir] = useState<number>(0);
   const [wallMode, setWallMode] = useState<WallDisplayMode>('cutaway');
   const [ambientEnabled, setAmbientEnabled] = useState(true);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [bossReactions, setBossReactions] = useState<
+    Record<string, BossReactionPayload>
+  >({});
+  const [demoOverrides, setDemoOverrides] = useState<
+    Record<string, LiveAgentRuntimeState>
+  >({});
+  const [demoRunning, setDemoRunning] = useState(false);
+
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const bubbleOverlayRef = useRef<HTMLDivElement | null>(null);
+  const demoTimersRef = useRef<number[]>([]);
+
+  // Satu instance PathfinderSystem (EasyStar.js A* untuk 3 lantai — anti tembus tembok!)
+  const pathfinder = useMemo(() => new PathfinderSystem(), []);
+
+  useEffect(() => {
+    // Dengarkan juga interaksi dari AgentInspectorDrawer agar karakter 3D ikut bereaksi
+    const unsubInteract = gameEventBus.on(
+      'BOSS_INTERACT_AGENT',
+      ({ agentId, action }) => {
+        setBossReactions((prev) => ({
+          ...prev,
+          [agentId]: { action, seq: (prev[agentId]?.seq ?? 0) + 1 },
+        }));
+      },
+    );
+    return () => {
+      unsubInteract();
+      demoTimersRef.current.forEach((id) => window.clearTimeout(id));
+      demoTimersRef.current = [];
+    };
+  }, []);
 
   const dbMap = useMemo(
     () => new Map(dbCharacters.map((c) => [c.id, c])),
@@ -116,10 +158,164 @@ export default function Office3DCanvas({
     [residentsWithFloor, activeFloor],
   );
 
+  const selectedResident = useMemo(
+    () =>
+      selectedAgentId
+        ? (visibleResidents.find((r) => r.profile.id === selectedAgentId) ??
+          null)
+        : null,
+    [visibleResidents, selectedAgentId],
+  );
+
+  const handleSelectedScreenPos = useCallback(
+    (pos: { x: number; y: number } | null) => {
+      const el = bubbleOverlayRef.current;
+      if (!el || !pos) return;
+      el.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y)}px, 0) translate(-50%, -100%)`;
+      el.style.opacity = '1';
+    },
+    [],
+  );
+
   function switchFloor(nextFloor: FloorNumber) {
     if (nextFloor === activeFloor) return;
+    setSelectedAgentId(null);
     setFloorAnimDir(nextFloor > activeFloor ? -1.4 : 1.4);
     setActiveFloor(nextFloor);
+  }
+
+  function triggerBossAction(action: BossInteractionType) {
+    if (!selectedAgentId) return;
+    gameEventBus.emit('BOSS_INTERACT_AGENT', {
+      agentId: selectedAgentId,
+      action,
+    });
+    setSelectedAgentId(null);
+  }
+
+  function runZeroTokenDemo3D() {
+    if (demoRunning) return;
+    setDemoRunning(true);
+    setSelectedAgentId(null);
+
+    const schedule = (ms: number, fn: () => void) => {
+      const id = window.setTimeout(fn, ms);
+      demoTimersRef.current.push(id);
+    };
+
+    const setTeam = (
+      entries: Record<
+        string,
+        {
+          state: LiveAgentRuntimeState['state'];
+          zone: LiveAgentRuntimeState['zone'];
+          bubbleText?: string;
+        }
+      >,
+    ) => {
+      const mapped: Record<string, LiveAgentRuntimeState> = {};
+      for (const [id, v] of Object.entries(entries)) {
+        mapped[id] = {
+          state: v.state,
+          zone: v.zone,
+          bubbleText: v.bubbleText,
+        };
+      }
+      setDemoOverrides(mapped);
+    };
+
+    // 1. Briefing di Meeting Room (jalan lewat pintu!)
+    setTeam({
+      manager: {
+        state: 'BRIEFING',
+        zone: 'meeting',
+        bubbleText: 'Briefing pembagian tugas!',
+      },
+      researcher: {
+        state: 'BRIEFING',
+        zone: 'meeting',
+        bubbleText: 'Siap menerima tugas!',
+      },
+      frontend: {
+        state: 'BRIEFING',
+        zone: 'meeting',
+        bubbleText: 'Otw ke Meeting Room!',
+      },
+      backend: {
+        state: 'BRIEFING',
+        zone: 'meeting',
+        bubbleText: 'Siap Boss!',
+      },
+    });
+
+    // 2. Kerja di Meja masing-masing
+    schedule(4500, () => {
+      setTeam({
+        manager: {
+          state: 'WORKING',
+          zone: 'desk',
+          bubbleText: 'Memantau progres tim...',
+        },
+        researcher: {
+          state: 'WORKING',
+          zone: 'desk',
+          bubbleText: 'Cek dokumentasi Context7...',
+        },
+        frontend: {
+          state: 'WORKING',
+          zone: 'desk',
+          bubbleText: 'Edit komponen UI...',
+        },
+        backend: {
+          state: 'WORKING',
+          zone: 'desk',
+          bubbleText: 'Implementasi API...',
+        },
+      });
+    });
+
+    // 3. Verifikasi di Server Rack
+    schedule(9200, () => {
+      setDemoOverrides((prev) => ({
+        ...prev,
+        backend: {
+          state: 'WORKING',
+          zone: 'server_rack',
+          bubbleText: 'Cek tsc --noEmit...',
+        },
+      }));
+    });
+
+    // 4. Selesai & Celebrate di Lounge
+    schedule(13200, () => {
+      setTeam({
+        manager: {
+          state: 'CELEBRATING',
+          zone: 'lounge',
+          bubbleText: 'Tugas selesai! Siap Merge!',
+        },
+        researcher: {
+          state: 'CELEBRATING',
+          zone: 'lounge',
+          bubbleText: 'Mantap! 0 Error!',
+        },
+        frontend: {
+          state: 'CELEBRATING',
+          zone: 'lounge',
+          bubbleText: 'UI mulus!',
+        },
+        backend: {
+          state: 'CELEBRATING',
+          zone: 'lounge',
+          bubbleText: 'Build hijau! ✅',
+        },
+      });
+    });
+
+    schedule(16800, () => {
+      setDemoOverrides({});
+      setDemoRunning(false);
+    });
   }
 
   function cycleWallMode() {
@@ -138,11 +334,11 @@ export default function Office3DCanvas({
         shadows="percentage"
         dpr={[1, 2]}
         camera={{ position: [0, 14.5, 16.5], fov: 42, near: 0.1, far: 120 }}
+        onPointerMissed={() => setSelectedAgentId(null)}
       >
         <color attach="background" args={['#020617']} />
         <fog attach="fog" args={['#020617', 30, 68]} />
 
-        {/* Pencahayaan lembut & hemat GPU */}
         <ambientLight intensity={0.72} />
         <hemisphereLight args={['#bae6fd', '#0f172a', 0.58]} />
         <directionalLight
@@ -158,39 +354,48 @@ export default function Office3DCanvas({
         />
 
         <AnimatedFloorGroup
-          key={`floor-group-${activeFloor}`}
+          activeFloor={activeFloor}
           transitionOffset={floorAnimDir}
         >
-          {/* Lantai Bertekstur + Dinding 3D Cutaway + Pagar Rooftop */}
           <Office3DFloorPlane floor={activeFloor} wallMode={wallMode} />
 
-          {/* 15 Jenis Furnitur 3D + Tangga 3D Interaktif + LED Server Rack */}
           <Office3DFurniture
             floor={activeFloor}
-            activeTaskStatus={activeTaskStatus}
+            activeTaskStatus={demoRunning ? 'IN_PROGRESS' : activeTaskStatus}
             onStairClick={switchFloor}
           />
 
-          {/* Karakter 3D Voxel */}
-          {visibleResidents.map(({ profile, isCore, initialTile }) => {
-            const live = agentStates[profile.id];
+          {/* Semua 20 karakter tetap ter-mount secara persisten agar aktivitas & posisi tidak tereset saat pindah lantai */}
+          {residentsWithFloor.map(({ profile, isCore, homeFloor, initialTile }) => {
+            const live = demoOverrides[profile.id] ?? agentStates[profile.id];
+            const isFloorVisible = homeFloor === activeFloor;
+            const isSel = isFloorVisible && selectedAgentId === profile.id;
             return (
               <VoxelCharacter3D
-                key={`${activeFloor}-${profile.id}`}
+                key={profile.id}
                 profile={profile}
                 isCoreAgent={isCore}
-                floor={activeFloor}
+                floor={homeFloor}
                 initialTile={initialTile}
+                pathfinder={pathfinder}
                 state={live?.state ?? 'IDLE'}
+                targetZone={live?.zone ?? 'lounge'}
                 bubbleText={live?.bubbleText}
                 ambientEnabled={ambientEnabled}
-                onSelect={onSelectAgent}
+                isVisible={isFloorVisible}
+                isSelected={isSel}
+                bossReaction={bossReactions[profile.id] ?? null}
+                onSelect={(id) =>
+                  setSelectedAgentId((prev) => (prev === id ? null : id))
+                }
+                onSelectedScreenPos={
+                  isSel ? handleSelectedScreenPos : undefined
+                }
               />
             );
           })}
         </AnimatedFloorGroup>
 
-        {/* OrbitControls 360 derajat + Pinch/Scroll Zoom */}
         <OrbitControls
           ref={controlsRef}
           makeDefault
@@ -203,9 +408,66 @@ export default function Office3DCanvas({
         />
       </Canvas>
 
-      {/* Hint sudut pandang 3D (kecil & tidak menutupi ruangan) */}
+      {/* Floating Action Bubble 3D di atas kepala karakter yang diklik (0 React root error!) */}
+      {selectedResident ? (
+        <div
+          ref={bubbleOverlayRef}
+          style={{ opacity: 0 }}
+          className="pointer-events-auto fixed left-0 top-0 z-30 flex items-center gap-1 rounded-2xl border border-sky-500/60 bg-slate-950/95 px-2 py-1.5 shadow-2xl backdrop-blur-md transition-opacity duration-100"
+        >
+          <span className="px-1 text-[11px] font-bold text-slate-200">
+            {selectedResident.profile.displayName}
+          </span>
+          <button
+            type="button"
+            onClick={() => triggerBossAction('praise')}
+            title="Puji (+10% Morale)"
+            className="rounded-lg bg-emerald-500/15 px-1.5 py-1 text-sm transition hover:scale-110 hover:bg-emerald-500/30"
+          >
+            👏
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerBossAction('coffee')}
+            title="Traktir Kopi (+12% Morale)"
+            className="rounded-lg bg-amber-500/15 px-1.5 py-1 text-sm transition hover:scale-110 hover:bg-amber-500/30"
+          >
+            ☕
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerBossAction('greet')}
+            title="Sapa (+5% Morale)"
+            className="rounded-lg bg-sky-500/15 px-1.5 py-1 text-sm transition hover:scale-110 hover:bg-sky-500/30"
+          >
+            👋
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerBossAction('scold')}
+            title="Tegur (-12% Morale)"
+            className="rounded-lg bg-rose-500/15 px-1.5 py-1 text-sm transition hover:scale-110 hover:bg-rose-500/30"
+          >
+            😤
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const id = selectedResident.profile.id;
+              setSelectedAgentId(null);
+              onSelectAgent(id);
+            }}
+            title="Buka Detail & Log Aktivitas"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-xs transition hover:border-sky-400 hover:text-sky-300"
+          >
+            ℹ️
+          </button>
+        </div>
+      ) : null}
+
+      {/* Hint sudut pandang 3D */}
       <div className="pointer-events-none fixed bottom-16 right-4 z-20 rounded-lg border border-slate-800/80 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur-sm">
-        🧊 Drag: Putar 360° • Klik Tangga 3D: Naik/Turun •{' '}
+        🧊 Drag: Putar 360° • Klik Karakter: Interaksi • Klik Tangga 3D: Naik/Turun •{' '}
         <span className="text-sky-300">
           {FLOOR_METADATA[activeFloor].title}
         </span>
@@ -241,7 +503,7 @@ export default function Office3DCanvas({
           type="button"
           onClick={cycleWallMode}
           className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
-          title="Ganti tinggi dinding 3D (Cutaway ala The Sims / Rendah / Penuh)"
+          title="Ganti tinggi dinding 3D (Cutaway / Rendah / Penuh)"
         >
           🧱{' '}
           {wallMode === 'cutaway'
@@ -265,6 +527,15 @@ export default function Office3DCanvas({
 
         <button
           type="button"
+          disabled={demoRunning}
+          onClick={runZeroTokenDemo3D}
+          className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-45"
+        >
+          {demoRunning ? '🎬 Demo...' : '🎮 Tes Animasi'}
+        </button>
+
+        <button
+          type="button"
           onClick={resetCamera}
           className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
           title="Kembalikan posisi kamera 3D ke sudut awal"
@@ -273,7 +544,7 @@ export default function Office3DCanvas({
         </button>
 
         <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 font-mono text-[10px] text-sky-300">
-          3D • 6B-2
+          3D • 6B-3
         </span>
       </div>
     </div>
