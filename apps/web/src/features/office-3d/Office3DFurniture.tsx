@@ -7,6 +7,8 @@ import {
   FLOOR_FURNITURE,
   type FurniturePlacement,
 } from '@/features/office-game/config/officeMap.config';
+import { CustomGlbModel } from './CustomGlbModel';
+import { CUSTOM_FURNITURE_GLB } from './customModels.config';
 import { tileToWorld } from './Office3DFloorPlane';
 
 export interface Office3DFurnitureProps {
@@ -35,8 +37,10 @@ function FurnitureItem3D({
 }) {
   const [x, z] = tileToWorld(item.col, item.row);
   const [hovered, setHovered] = useState(false);
+  const customGlb = CUSTOM_FURNITURE_GLB[item.kind];
 
-  switch (item.kind) {
+  const renderVoxel = () => {
+    switch (item.kind) {
     case 'desk_monitor':
       return (
         <group position={[x, 0, z]}>
@@ -467,9 +471,20 @@ function FurnitureItem3D({
         </group>
       );
 
-    default:
-      return null;
+      default:
+        return null;
+    }
+  };
+
+  if (customGlb && item.kind !== 'stairs_up' && item.kind !== 'stairs_down') {
+    return (
+      <group position={[x, 0, z]}>
+        <CustomGlbModel entry={customGlb} fallback={renderVoxel()} />
+      </group>
+    );
   }
+
+  return renderVoxel();
 }
 
 export function Office3DFurniture({

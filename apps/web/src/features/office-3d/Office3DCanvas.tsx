@@ -5,6 +5,7 @@ import type { OfficeCharacterRow } from '@office/database';
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   gameEventBus,
@@ -27,6 +28,11 @@ import {
   type WallDisplayMode,
 } from './Office3DFloorPlane';
 import { Office3DFurniture } from './Office3DFurniture';
+import {
+  Office3DLighting,
+  type LightingPreset,
+  type RenderQualityMode,
+} from './Office3DLighting';
 import {
   VoxelCharacter3D,
   type BossReactionPayload,
@@ -76,6 +82,10 @@ export default function Office3DCanvas({
   );
   const [activeFloor, setActiveFloor] = useState<FloorNumber>(1);
   const [wallMode, setWallMode] = useState<WallDisplayMode>('glass');
+  const [lightingPreset, setLightingPreset] =
+    useState<LightingPreset>('night');
+  const [qualityMode, setQualityMode] =
+    useState<RenderQualityMode>('balanced');
   const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [bossReactions, setBossReactions] = useState<
@@ -368,6 +378,12 @@ export default function Office3DCanvas({
     );
   }
 
+  function cycleLightingPreset() {
+    setLightingPreset((prev) =>
+      prev === 'night' ? 'sunset' : prev === 'sunset' ? 'day' : 'night',
+    );
+  }
+
   function resetCamera() {
     controlsRef.current?.reset();
   }
@@ -381,25 +397,20 @@ export default function Office3DCanvas({
     <div className="relative h-full w-full overflow-hidden bg-[#020617]">
       <Canvas
         shadows="percentage"
-        dpr={[1, 2]}
+        dpr={qualityMode === 'ultra' ? [1, 2] : [1, 1.5]}
+        gl={{
+          antialias: true,
+          powerPreference: 'high-performance',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.08,
+        }}
         camera={{ position: [0, 17.5, 25], fov: 42, near: 0.1, far: 150 }}
         onPointerMissed={() => setSelectedAgentId(null)}
       >
-        <color attach="background" args={['#020617']} />
-        <fog attach="fog" args={['#020617', 38, 86]} />
-
-        <ambientLight intensity={0.78} />
-        <hemisphereLight args={['#bae6fd', '#0f172a', 0.62]} />
-        <directionalLight
-          position={[14, 28, 16]}
-          intensity={1.18}
-          castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
-          shadow-camera-left={-20}
-          shadow-camera-right={20}
-          shadow-camera-top={16}
-          shadow-camera-bottom={-16}
+        <Office3DLighting
+          preset={lightingPreset}
+          quality={qualityMode}
+          isStacked={buildingMode === 'stacked'}
         />
 
         {/* Render ke-3 lantai gedung secara persisten */}
@@ -635,6 +646,30 @@ export default function Office3DCanvas({
 
         <button
           type="button"
+          onClick={cycleLightingPreset}
+          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
+          title="Ganti suasana pencahayaan 3D (Malam / Senja / Siang)"
+        >
+          {lightingPreset === 'night'
+            ? '🌙 Malam'
+            : lightingPreset === 'sunset'
+              ? '🌅 Senja'
+              : '☀️ Siang'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setQualityMode((q) => (q === 'balanced' ? 'ultra' : 'balanced'))
+          }
+          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-slate-800"
+          title="Mode kualitas GPU laptop (Hemat Baterai/FPS vs Ultra Tajam)"
+        >
+          {qualityMode === 'balanced' ? '⚡ Hemat' : '✨ Ultra'}
+        </button>
+
+        <button
+          type="button"
           onClick={resetCamera}
           className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
           title="Kembalikan posisi kamera 3D ke sudut awal"
@@ -642,8 +677,8 @@ export default function Office3DCanvas({
           🎯 Reset
         </button>
 
-        <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 font-mono text-[10px] text-sky-300">
-          3D • 6B-4
+        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300">
+          3D • Ready
         </span>
       </div>
     </div>
