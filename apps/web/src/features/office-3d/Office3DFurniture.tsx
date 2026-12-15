@@ -84,6 +84,28 @@ function FurnitureItem3D({
             <boxGeometry args={[0.36, 0.03, 0.14]} />
             <meshStandardMaterial color="#1e293b" />
           </mesh>
+          {/* Kursi Kantor 3D ergonomis tepat di depan meja (tile duduk karakter) */}
+          <group position={[0, 0, 0.88]}>
+            {/* Kaki & roda kursi */}
+            <mesh position={[0, 0.14, 0]}>
+              <cylinderGeometry args={[0.04, 0.05, 0.26, 8]} />
+              <meshStandardMaterial color="#334155" metalness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.03, 0]}>
+              <cylinderGeometry args={[0.24, 0.24, 0.05, 8]} />
+              <meshStandardMaterial color="#1e293b" />
+            </mesh>
+            {/* Dudukan kursi */}
+            <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.42, 0.07, 0.42]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.75} />
+            </mesh>
+            {/* Sandaran punggung (di belakang karakter, sisi +Z) */}
+            <mesh position={[0, 0.54, 0.18]} castShadow>
+              <boxGeometry args={[0.4, 0.46, 0.07]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.7} />
+            </mesh>
+          </group>
         </group>
       );
 
@@ -208,6 +230,21 @@ function FurnitureItem3D({
             <boxGeometry args={[0.22, 0.46, 0.22]} />
             <meshStandardMaterial color="#334155" />
           </mesh>
+          {/* Kursi Rapat 3D di depan meja rapat */}
+          <group position={[0, 0, 0.88]}>
+            <mesh position={[0, 0.14, 0]}>
+              <cylinderGeometry args={[0.04, 0.05, 0.26, 8]} />
+              <meshStandardMaterial color="#475569" metalness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.28, 0]} castShadow>
+              <boxGeometry args={[0.38, 0.07, 0.38]} />
+              <meshStandardMaterial color="#334155" roughness={0.75} />
+            </mesh>
+            <mesh position={[0, 0.52, 0.16]} castShadow>
+              <boxGeometry args={[0.36, 0.42, 0.06]} />
+              <meshStandardMaterial color="#475569" roughness={0.7} />
+            </mesh>
+          </group>
         </group>
       );
 
@@ -396,6 +433,19 @@ function FurnitureItem3D({
             <cylinderGeometry args={[0.06, 0.05, 0.11, 8]} />
             <meshStandardMaterial color="#f59e0b" />
           </mesh>
+          {/* 2 Kursi Kafe 3D di samping kiri & kanan meja */}
+          {[-0.68, 0.68].map((cx, idx) => (
+            <group key={idx} position={[cx, 0, 0]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.035, 0.045, 0.3, 8]} />
+                <meshStandardMaterial color="#475569" />
+              </mesh>
+              <mesh position={[0, 0.31, 0]} castShadow>
+                <cylinderGeometry args={[0.19, 0.19, 0.06, 10]} />
+                <meshStandardMaterial color="#d97706" roughness={0.75} />
+              </mesh>
+            </group>
+          ))}
         </group>
       );
 

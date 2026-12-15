@@ -5,13 +5,13 @@ import type { OfficeCharacterRow } from '@office/database';
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   gameEventBus,
   type BossInteractionType,
 } from '@/features/office-game/bridge/GameEventBus';
 import {
+  MAX_CHARACTERS_PER_FLOOR,
   OFFICE_NPC_ROSTER,
   type FloorNumber,
 } from '@/features/office-game/config/npcRoster.config';
@@ -23,6 +23,7 @@ import { PathfinderSystem } from '@/features/office-game/systems/PathfinderSyste
 import type { LiveAgentRuntimeState } from '@/hooks/useOfficeRealtime';
 import {
   Office3DFloorPlane,
+  type CharacterWorldPos,
   type WallDisplayMode,
 } from './Office3DFloorPlane';
 import { Office3DFurniture } from './Office3DFurniture';
@@ -40,32 +41,27 @@ export interface Office3DCanvasProps {
 }
 
 const CORE_IDS = new Set(['manager', 'researcher', 'frontend', 'backend']);
+const FLOOR_ELEVATION_STEP = 3.4;
+const ALL_FLOORS: readonly FloorNumber[] = [1, 2, 3];
 
-/** Wrapper animasi transisi vertikal halus saat pindah lantai di 3D tanpa unmount karakter */
-function AnimatedFloorGroup({
-  activeFloor,
-  transitionOffset,
-  children,
+/** Mengarahkan fokus target Y OrbitControls secara halus saat memilih lantai di mode Gedung 3L */
+function SmoothCameraTargetY({
+  controlsRef,
+  targetY,
 }: {
-  activeFloor: FloorNumber;
-  transitionOffset: number;
-  children: React.ReactNode;
+  controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
+  targetY: number;
 }) {
-  const groupRef = useRef<THREE.Group>(null);
-  const offsetRef = useRef(0);
-
-  useEffect(() => {
-    offsetRef.current = transitionOffset;
-  }, [activeFloor, transitionOffset]);
-
   useFrame((_, delta) => {
-    if (!groupRef.current) return;
-    offsetRef.current += (0 - offsetRef.current) * Math.min(1, delta * 10);
-    if (Math.abs(offsetRef.current) < 0.005) offsetRef.current = 0;
-    groupRef.current.position.y = offsetRef.current;
+    const ctrl = controlsRef.current;
+    if (!ctrl) return;
+    const dy = targetY - ctrl.target.y;
+    if (Math.abs(dy) > 0.01) {
+      ctrl.target.y += dy * Math.min(1, delta * 6);
+      ctrl.update();
+    }
   });
-
-  return <group ref={groupRef}>{children}</group>;
+  return null;
 }
 
 export default function Office3DCanvas({
@@ -75,9 +71,11 @@ export default function Office3DCanvas({
   activeTaskStatus = 'IDLE',
   onSelectAgent,
 }: Office3DCanvasProps) {
+  const [buildingMode, setBuildingMode] = useState<'stacked' | 'single'>(
+    'stacked',
+  );
   const [activeFloor, setActiveFloor] = useState<FloorNumber>(1);
-  const [floorAnimDir, setFloorAnimDir] = useState<number>(0);
-  const [wallMode, setWallMode] = useState<WallDisplayMode>('cutaway');
+  const [wallMode, setWallMode] = useState<WallDisplayMode>('glass');
   const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [bossReactions, setBossReactions] = useState<
@@ -87,16 +85,24 @@ export default function Office3DCanvas({
     Record<string, LiveAgentRuntimeState>
   >({});
   const [demoRunning, setDemoRunning] = useState(false);
+  // Lantai aktif dinamis tiap karakter (bisa naik/turun tangga ke L3 Rooftop atau antar lantai!)
+  const [characterFloors, setCharacterFloors] = useState<
+    Record<string, FloorNumber>
+  >({});
+  const characterFloorsRef = useRef<Record<string, FloorNumber>>({});
 
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const bubbleOverlayRef = useRef<HTMLDivElement | null>(null);
   const demoTimersRef = useRef<number[]>([]);
+  // Shared live map posisi seluruh karakter untuk memicu animasi buka-tutup Pintu Kaca otomatis (0 re-render!)
+  const characterPositionsRef = useRef<Map<string, CharacterWorldPos>>(
+    new Map(),
+  );
 
   // Satu instance PathfinderSystem (EasyStar.js A* untuk 3 lantai — anti tembus tembok!)
   const pathfinder = useMemo(() => new PathfinderSystem(), []);
 
   useEffect(() => {
-    // Dengarkan juga interaksi dari AgentInspectorDrawer agar karakter 3D ikut bereaksi
     const unsubInteract = gameEventBus.on(
       'BOSS_INTERACT_AGENT',
       ({ agentId, action }) => {
@@ -145,26 +151,64 @@ export default function Office3DCanvas({
     });
   }, [residents, dbMap, npcDefaultFloorMap]);
 
+  // Inisialisasi lantai awal & auto-kembalikan 4 AI Utama ke L1 saat ada tugas nyata/demo
+  useEffect(() => {
+    setCharacterFloors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const r of residentsWithFloor) {
+        if (!next[r.profile.id]) {
+          next[r.profile.id] = r.homeFloor;
+          changed = true;
+        }
+        const live = demoOverrides[r.profile.id] ?? agentStates[r.profile.id];
+        if (r.isCore && live && live.state !== 'IDLE' && next[r.profile.id] !== 1) {
+          next[r.profile.id] = 1;
+          changed = true;
+        }
+      }
+      if (changed) {
+        characterFloorsRef.current = next;
+        return next;
+      }
+      return prev;
+    });
+  }, [residentsWithFloor, agentStates, demoOverrides]);
+
+  const handleRequestFloorChange = useCallback(
+    (agentId: string, toFloor: FloorNumber): boolean => {
+      const currentMap = characterFloorsRef.current;
+      let countOnTarget = 0;
+      for (const f of Object.values(currentMap)) {
+        if (f === toFloor) countOnTarget += 1;
+      }
+      if (countOnTarget >= MAX_CHARACTERS_PER_FLOOR) {
+        return false;
+      }
+      const next = { ...currentMap, [agentId]: toFloor };
+      characterFloorsRef.current = next;
+      setCharacterFloors(next);
+      return true;
+    },
+    [],
+  );
+
   const floorCounts = useMemo(() => {
     const counts: Record<FloorNumber, number> = { 1: 0, 2: 0, 3: 0 };
     for (const r of residentsWithFloor) {
-      counts[r.homeFloor] += 1;
+      const f = characterFloors[r.profile.id] ?? r.homeFloor;
+      counts[f] += 1;
     }
     return counts;
-  }, [residentsWithFloor]);
-
-  const visibleResidents = useMemo(
-    () => residentsWithFloor.filter((r) => r.homeFloor === activeFloor),
-    [residentsWithFloor, activeFloor],
-  );
+  }, [residentsWithFloor, characterFloors]);
 
   const selectedResident = useMemo(
     () =>
       selectedAgentId
-        ? (visibleResidents.find((r) => r.profile.id === selectedAgentId) ??
+        ? (residentsWithFloor.find((r) => r.profile.id === selectedAgentId) ??
           null)
         : null,
-    [visibleResidents, selectedAgentId],
+    [residentsWithFloor, selectedAgentId],
   );
 
   const handleSelectedScreenPos = useCallback(
@@ -178,9 +222,7 @@ export default function Office3DCanvas({
   );
 
   function switchFloor(nextFloor: FloorNumber) {
-    if (nextFloor === activeFloor) return;
     setSelectedAgentId(null);
-    setFloorAnimDir(nextFloor > activeFloor ? -1.4 : 1.4);
     setActiveFloor(nextFloor);
   }
 
@@ -224,7 +266,6 @@ export default function Office3DCanvas({
       setDemoOverrides(mapped);
     };
 
-    // 1. Briefing di Meeting Room (jalan lewat pintu!)
     setTeam({
       manager: {
         state: 'BRIEFING',
@@ -248,7 +289,6 @@ export default function Office3DCanvas({
       },
     });
 
-    // 2. Kerja di Meja masing-masing
     schedule(4500, () => {
       setTeam({
         manager: {
@@ -274,7 +314,6 @@ export default function Office3DCanvas({
       });
     });
 
-    // 3. Verifikasi di Server Rack
     schedule(9200, () => {
       setDemoOverrides((prev) => ({
         ...prev,
@@ -286,7 +325,6 @@ export default function Office3DCanvas({
       }));
     });
 
-    // 4. Selesai & Celebrate di Lounge
     schedule(13200, () => {
       setTeam({
         manager: {
@@ -320,7 +358,13 @@ export default function Office3DCanvas({
 
   function cycleWallMode() {
     setWallMode((prev) =>
-      prev === 'cutaway' ? 'low' : prev === 'low' ? 'full' : 'cutaway',
+      prev === 'glass'
+        ? 'cutaway'
+        : prev === 'cutaway'
+          ? 'low'
+          : prev === 'low'
+            ? 'full'
+            : 'glass',
     );
   }
 
@@ -328,87 +372,126 @@ export default function Office3DCanvas({
     controlsRef.current?.reset();
   }
 
+  const cameraTargetY =
+    buildingMode === 'stacked'
+      ? (activeFloor - 1) * FLOOR_ELEVATION_STEP + 0.8
+      : 0.4;
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#020617]">
       <Canvas
         shadows="percentage"
         dpr={[1, 2]}
-        camera={{ position: [0, 14.5, 16.5], fov: 42, near: 0.1, far: 120 }}
+        camera={{ position: [0, 17.5, 25], fov: 42, near: 0.1, far: 150 }}
         onPointerMissed={() => setSelectedAgentId(null)}
       >
         <color attach="background" args={['#020617']} />
-        <fog attach="fog" args={['#020617', 30, 68]} />
+        <fog attach="fog" args={['#020617', 38, 86]} />
 
-        <ambientLight intensity={0.72} />
-        <hemisphereLight args={['#bae6fd', '#0f172a', 0.58]} />
+        <ambientLight intensity={0.78} />
+        <hemisphereLight args={['#bae6fd', '#0f172a', 0.62]} />
         <directionalLight
-          position={[12, 22, 12]}
-          intensity={1.2}
+          position={[14, 28, 16]}
+          intensity={1.18}
           castShadow
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
-          shadow-camera-left={-18}
-          shadow-camera-right={18}
-          shadow-camera-top={12}
-          shadow-camera-bottom={-12}
+          shadow-camera-left={-20}
+          shadow-camera-right={20}
+          shadow-camera-top={16}
+          shadow-camera-bottom={-16}
         />
 
-        <AnimatedFloorGroup
-          activeFloor={activeFloor}
-          transitionOffset={floorAnimDir}
-        >
-          <Office3DFloorPlane floor={activeFloor} wallMode={wallMode} />
+        {/* Render ke-3 lantai gedung secara persisten */}
+        {ALL_FLOORS.map((floorNum) => {
+          const isFloorVisible =
+            buildingMode === 'stacked' || floorNum === activeFloor;
+          const floorY =
+            buildingMode === 'stacked'
+              ? (floorNum - 1) * FLOOR_ELEVATION_STEP
+              : 0;
 
-          <Office3DFurniture
-            floor={activeFloor}
-            activeTaskStatus={demoRunning ? 'IN_PROGRESS' : activeTaskStatus}
-            onStairClick={switchFloor}
-          />
-
-          {/* Semua 20 karakter tetap ter-mount secara persisten agar aktivitas & posisi tidak tereset saat pindah lantai */}
-          {residentsWithFloor.map(({ profile, isCore, homeFloor, initialTile }) => {
-            const live = demoOverrides[profile.id] ?? agentStates[profile.id];
-            const isFloorVisible = homeFloor === activeFloor;
-            const isSel = isFloorVisible && selectedAgentId === profile.id;
-            return (
-              <VoxelCharacter3D
-                key={profile.id}
-                profile={profile}
-                isCoreAgent={isCore}
-                floor={homeFloor}
-                initialTile={initialTile}
-                pathfinder={pathfinder}
-                state={live?.state ?? 'IDLE'}
-                targetZone={live?.zone ?? 'lounge'}
-                bubbleText={live?.bubbleText}
-                ambientEnabled={ambientEnabled}
-                isVisible={isFloorVisible}
-                isSelected={isSel}
-                bossReaction={bossReactions[profile.id] ?? null}
-                onSelect={(id) =>
-                  setSelectedAgentId((prev) => (prev === id ? null : id))
-                }
-                onSelectedScreenPos={
-                  isSel ? handleSelectedScreenPos : undefined
-                }
+          return (
+            <group
+              key={`tower-floor-${floorNum}`}
+              visible={isFloorVisible}
+              position={[0, floorY, 0]}
+            >
+              <Office3DFloorPlane
+                floor={floorNum}
+                wallMode={wallMode}
+                showLabels={floorNum === activeFloor}
+                characterPositionsRef={characterPositionsRef}
               />
-            );
-          })}
-        </AnimatedFloorGroup>
+
+              <Office3DFurniture
+                floor={floorNum}
+                activeTaskStatus={
+                  demoRunning ? 'IN_PROGRESS' : activeTaskStatus
+                }
+                onStairClick={switchFloor}
+              />
+            </group>
+          );
+        })}
+
+        {/* Render 20 karakter persisten di level atas agar perpindahan lantai L1 <-> L2 <-> L3 mulus tanpa unmount! */}
+        {residentsWithFloor.map(({ profile, isCore, homeFloor, initialTile }) => {
+          const currentFloor = characterFloors[profile.id] ?? homeFloor;
+          const isCharVisible =
+            buildingMode === 'stacked' || currentFloor === activeFloor;
+          const floorY =
+            buildingMode === 'stacked'
+              ? (currentFloor - 1) * FLOOR_ELEVATION_STEP
+              : 0;
+          const live = demoOverrides[profile.id] ?? agentStates[profile.id];
+          const isSel = isCharVisible && selectedAgentId === profile.id;
+
+          return (
+            <VoxelCharacter3D
+              key={profile.id}
+              profile={profile}
+              isCoreAgent={isCore}
+              floor={currentFloor}
+              homeFloor={homeFloor}
+              initialTile={initialTile}
+              pathfinder={pathfinder}
+              state={live?.state ?? 'IDLE'}
+              targetZone={live?.zone ?? 'lounge'}
+              bubbleText={live?.bubbleText}
+              ambientEnabled={ambientEnabled}
+              isVisible={isCharVisible}
+              isSelected={isSel}
+              floorElevationY={floorY}
+              characterPositionsRef={characterPositionsRef}
+              bossReaction={bossReactions[profile.id] ?? null}
+              onRequestFloorChange={handleRequestFloorChange}
+              onSelect={(id) =>
+                setSelectedAgentId((prev) => (prev === id ? null : id))
+              }
+              onSelectedScreenPos={isSel ? handleSelectedScreenPos : undefined}
+            />
+          );
+        })}
+
+        <SmoothCameraTargetY
+          controlsRef={controlsRef}
+          targetY={cameraTargetY}
+        />
 
         <OrbitControls
           ref={controlsRef}
           makeDefault
           enableDamping
           dampingFactor={0.08}
-          minDistance={6.5}
-          maxDistance={38}
-          maxPolarAngle={Math.PI / 2 - 0.08}
-          target={[0, 0.4, 0]}
+          minDistance={7}
+          maxDistance={48}
+          maxPolarAngle={Math.PI / 2 - 0.06}
+          target={[0, 3.2, 0]}
         />
       </Canvas>
 
-      {/* Floating Action Bubble 3D di atas kepala karakter yang diklik (0 React root error!) */}
+      {/* Floating Action Bubble 3D di atas kepala karakter yang diklik */}
       {selectedResident ? (
         <div
           ref={bubbleOverlayRef}
@@ -467,7 +550,7 @@ export default function Office3DCanvas({
 
       {/* Hint sudut pandang 3D */}
       <div className="pointer-events-none fixed bottom-16 right-4 z-20 rounded-lg border border-slate-800/80 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur-sm">
-        🧊 Drag: Putar 360° • Klik Karakter: Interaksi • Klik Tangga 3D: Naik/Turun •{' '}
+        🏢 {buildingMode === 'stacked' ? 'Gedung 3 Lantai Kaca' : 'Fokus 1 Lantai'} •{' '}
         <span className="text-sky-300">
           {FLOOR_METADATA[activeFloor].title}
         </span>
@@ -475,8 +558,23 @@ export default function Office3DCanvas({
 
       {/* Floating Controls Kanan Bawah */}
       <div className="pointer-events-auto fixed bottom-4 right-4 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() =>
+            setBuildingMode((m) => (m === 'stacked' ? 'single' : 'stacked'))
+          }
+          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+            buildingMode === 'stacked'
+              ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+              : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+          }`}
+          title="Tampilkan seluruh 3 lantai bertingkat sekaligus atau fokus 1 lantai"
+        >
+          {buildingMode === 'stacked' ? '🏢 Gedung 3L' : '📍 1 Lantai'}
+        </button>
+
         <div className="flex items-center gap-0.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5 text-[11px]">
-          {([1, 2, 3] as const).map((floorNum) => {
+          {ALL_FLOORS.map((floorNum) => {
             const isCurrent = activeFloor === floorNum;
             return (
               <button
@@ -488,7 +586,7 @@ export default function Office3DCanvas({
                     ? 'bg-sky-500/25 text-sky-200'
                     : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
-                title={FLOOR_METADATA[floorNum].title}
+                title={`Fokus ke ${FLOOR_METADATA[floorNum].title}`}
               >
                 L{floorNum}{' '}
                 <span className="font-mono text-[10px] opacity-75">
@@ -503,14 +601,15 @@ export default function Office3DCanvas({
           type="button"
           onClick={cycleWallMode}
           className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
-          title="Ganti tinggi dinding 3D (Cutaway / Rendah / Penuh)"
+          title="Ganti gaya dinding 3D (Kaca Transparan / Cutaway / Rendah / Penuh)"
         >
-          🧱{' '}
-          {wallMode === 'cutaway'
-            ? 'Cutaway'
-            : wallMode === 'low'
-              ? 'Rendah'
-              : 'Penuh'}
+          {wallMode === 'glass'
+            ? '🪟 Kaca'
+            : wallMode === 'cutaway'
+              ? '🧱 Cutaway'
+              : wallMode === 'low'
+                ? '📐 Rendah'
+                : '🏢 Penuh'}
         </button>
 
         <button
@@ -544,7 +643,7 @@ export default function Office3DCanvas({
         </button>
 
         <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 font-mono text-[10px] text-sky-300">
-          3D • 6B-3
+          3D • 6B-4
         </span>
       </div>
     </div>
