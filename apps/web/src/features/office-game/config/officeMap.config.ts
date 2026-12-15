@@ -32,7 +32,13 @@ export type FurnitureKind =
   | 'beanbag'
   | 'park_bench'
   | 'cafe_table'
-  | 'easel';
+  | 'easel'
+  | 'floor_lamp'
+  | 'rug'
+  | 'cabinet'
+  | 'water_cooler'
+  | 'tv_screen'
+  | 'bar_counter';
 
 export interface FurniturePlacement {
   kind: FurnitureKind;
@@ -94,47 +100,35 @@ function buildEngineeringFloorGrid(): FloorTileKind[][] {
   for (let r = 0; r < MAP_ROWS; r++) {
     const row: FloorTileKind[] = [];
     for (let c = 0; c < MAP_COLS; c++) {
+      // Dinding luar (black-framed loft windows)
       if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
         row.push('wall');
         continue;
       }
-      // Dinding pemisah atas: Lounge(1..7) | Meeting(9..15) | Manager(17..23) | Stairs(25..26)
-      if (r >= 1 && r <= 6 && (c === 8 || c === 16 || c === 24)) {
+      // OPEN-PLAN: Hanya Meeting Room (col 9..16, row 1..5) & ruang Tangga (col 25..26, row 1..5) yang berpartisi kaca!
+      if (r >= 1 && r <= 6 && (c === 8 || c === 17 || c === 24)) {
         row.push('wall');
         continue;
       }
-      if (r === 6) {
-        const isDoor =
-          c === 4 || c === 5 || c === 12 || c === 13 || c === 20 || c === 21 || c === 25 || c === 26;
+      if (r === 6 && c >= 9 && c <= 16) {
+        const isDoor = c === 12 || c === 13;
         row.push(isDoor ? 'hall' : 'wall');
         continue;
       }
-      // Koridor tengah
-      if (r === 7 || r === 8) {
-        row.push('hall');
-        continue;
-      }
-      // Dinding pemisah bawah: Frontend(1..7) | Backend(9..14) | QA&Mobile(16..20) | DevOps&Server(22..26)
-      if (r === 9) {
-        const isDoor =
-          c === 4 || c === 5 || c === 11 || c === 12 || c === 18 || c === 19 || c === 24 || c === 25;
-        row.push(isDoor ? 'hall' : 'wall');
-        continue;
-      }
-      if (r >= 10 && r <= 14 && (c === 8 || c === 15 || c === 21)) {
-        row.push('wall');
+      if (r === 6 && c >= 25 && c <= 26) {
+        row.push('hall'); // Bukaan ruang tangga
         continue;
       }
 
-      if (r >= 1 && r <= 5) {
-        if (c <= 7) row.push('wood');
-        else if (c <= 15) row.push('carpet');
-        else if (c <= 23) row.push('wood');
-        else row.push('hall');
+      // Zona lantai kayu oak hangat di Meeting Room & Lounge kiri, sisanya lantai studio open-plan lega!
+      if (r >= 1 && r <= 5 && c >= 9 && c <= 16) {
+        row.push('wood'); // Meeting Room (lantai kayu oak terang)
+      } else if (r >= 1 && r <= 5 && c <= 7) {
+        row.push('wood'); // Cozy Lounge sudut kiri atas
+      } else if (r >= 1 && r <= 5 && c >= 25) {
+        row.push('hall'); // Area Tangga
       } else {
-        if (c <= 14) row.push('tech');
-        else if (c <= 20) row.push('creative');
-        else row.push('carpet');
+        row.push('hall'); // Ruang Open-Plan utama yang sangat lega tanpa sekat tembok!
       }
     }
     grid.push(row);
@@ -151,41 +145,29 @@ function buildCreativeFloorGrid(): FloorTileKind[][] {
         row.push('wall');
         continue;
       }
-      if (r >= 1 && r <= 6 && (c === 8 || c === 16 || c === 24)) {
+      // OPEN-PLAN L2: Hanya Product & Strategy Glass Room (col 9..16, row 1..5) & Tangga (col 25..26) yang berpartisi
+      if (r >= 1 && r <= 6 && (c === 8 || c === 17 || c === 24)) {
         row.push('wall');
         continue;
       }
-      if (r === 6) {
-        const isDoor =
-          c === 4 || c === 5 || c === 12 || c === 13 || c === 20 || c === 21 || c === 25 || c === 26;
+      if (r === 6 && c >= 9 && c <= 16) {
+        const isDoor = c === 12 || c === 13;
         row.push(isDoor ? 'hall' : 'wall');
         continue;
       }
-      if (r === 7 || r === 8) {
+      if (r === 6 && c >= 25 && c <= 26) {
         row.push('hall');
         continue;
       }
-      if (r === 9) {
-        const isDoor =
-          c === 4 || c === 5 || c === 11 || c === 12 || c === 18 || c === 19 || c === 24 || c === 25;
-        row.push(isDoor ? 'hall' : 'wall');
-        continue;
-      }
-      if (r >= 10 && r <= 14 && (c === 8 || c === 15 || c === 22)) {
-        row.push('wall');
-        continue;
-      }
 
-      if (r >= 1 && r <= 5) {
-        if (c <= 7) row.push('creative'); // UI/UX & 3D Studio
-        else if (c <= 15) row.push('wood'); // Product & Strategy
-        else if (c <= 23) row.push('tech'); // Data & AI Lab
-        else row.push('hall');
+      if (r >= 1 && r <= 5 && c >= 9 && c <= 16) {
+        row.push('wood'); // Glass Strategy Room (kayu oak)
+      } else if (r >= 10 && r <= 14 && c >= 22) {
+        row.push('cafe_tile'); // Mini Pantry sudut kanan bawah
+      } else if (r >= 1 && r <= 5 && c <= 7) {
+        row.push('wood'); // UI/UX & 3D Studio hangat
       } else {
-        if (c <= 7) row.push('wood'); // Content & Copywriting
-        else if (c <= 14) row.push('creative'); // Growth & Marketing
-        else if (c <= 21) row.push('carpet'); // Operations & Architecture
-        else row.push('cafe_tile'); // Mini Pantry
+        row.push('hall'); // Area Open-Plan Creative Studio lega!
       }
     }
     grid.push(row);
@@ -202,38 +184,22 @@ function buildRooftopFloorGrid(): FloorTileKind[][] {
         row.push('wall');
         continue;
       }
-      // Rooftop lebih terbuka (open-air) dengan pembatas tipis antar-zona
-      if (r >= 1 && r <= 6 && (c === 13 || c === 24)) {
-        row.push('wall');
-        continue;
-      }
-      if (r === 6) {
-        const isDoor =
-          c === 5 || c === 6 || c === 7 || c === 18 || c === 19 || c === 25 || c === 26;
-        row.push(isDoor ? 'hall' : 'wall');
-        continue;
-      }
-      if (r === 7 || r === 8) {
-        row.push('hall');
-        continue;
-      }
-      if (r === 9) {
-        const isDoor = c === 6 || c === 7 || c === 17 || c === 18 || c === 24 || c === 25;
-        row.push(isDoor ? 'hall' : 'wall');
-        continue;
-      }
-      if (r >= 10 && r <= 14 && c === 13) {
+      // OPEN-AIR ROOFTOP: Tanpa sekat tembok tengah — hanya partisi kecil ruang tangga (col 24, row 1..5)
+      if (r >= 1 && r <= 5 && c === 24) {
         row.push('wall');
         continue;
       }
 
-      if (r >= 1 && r <= 5) {
-        if (c <= 12) row.push('grass'); // Rooftop Garden
-        else if (c <= 23) row.push('arcade_floor'); // Arcade & Game Zone
-        else row.push('hall');
+      if (r >= 1 && r <= 6 && c <= 12) {
+        row.push('grass'); // Rooftop Garden hijau terbuka
+      } else if (r >= 1 && r <= 6 && c >= 13 && c <= 23) {
+        row.push('wood'); // Deck kayu Arcade & Pergola
+      } else if (r >= 10 && r <= 14 && c <= 12) {
+        row.push('cafe_tile'); // Rooftop Cafe Bar
+      } else if (r >= 10 && r <= 14 && c >= 13) {
+        row.push('wood'); // Beanbag & Nap Deck
       } else {
-        if (c <= 12) row.push('cafe_tile'); // Rooftop Cafe Bar
-        else row.push('wood'); // Beanbag & Nap Lounge
+        row.push('hall');
       }
     }
     grid.push(row);
@@ -243,116 +209,191 @@ function buildRooftopFloorGrid(): FloorTileKind[][] {
 
 export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]> = {
   1: [
-    // Lounge
+    // === LOUNGE COZY (Kiri Atas) ===
+    { kind: 'rug', col: 3, row: 3, solid: false },
+    { kind: 'rug', col: 4, row: 3, solid: false },
     { kind: 'sofa', col: 2, row: 2, solid: true },
     { kind: 'sofa', col: 3, row: 2, solid: true },
-    { kind: 'coffee_machine', col: 6, row: 1, solid: true },
+    { kind: 'floor_lamp', col: 1, row: 2, solid: true },
     { kind: 'plant', col: 1, row: 1, solid: true },
+    { kind: 'cabinet', col: 5, row: 1, solid: true },
+    { kind: 'coffee_machine', col: 6, row: 1, solid: true },
+    { kind: 'water_cooler', col: 7, row: 1, solid: true },
     { kind: 'plant', col: 7, row: 5, solid: true },
-    // Meeting Room
+
+    // === MEETING ROOM KACA (Tengah Atas) ===
+    { kind: 'rug', col: 12, row: 3, solid: false },
+    { kind: 'rug', col: 13, row: 3, solid: false },
     { kind: 'whiteboard', col: 11, row: 1, solid: true },
-    { kind: 'whiteboard', col: 12, row: 1, solid: true },
-    { kind: 'whiteboard', col: 13, row: 1, solid: true },
+    { kind: 'tv_screen', col: 13, row: 1, solid: true },
+    { kind: 'whiteboard', col: 15, row: 1, solid: true },
     { kind: 'meeting_table', col: 11, row: 3, solid: true },
     { kind: 'meeting_table', col: 12, row: 3, solid: true },
     { kind: 'meeting_table', col: 13, row: 3, solid: true },
-    // Manager Room
-    { kind: 'bookshelf', col: 17, row: 1, solid: true },
-    { kind: 'bookshelf', col: 23, row: 1, solid: true },
-    { kind: 'desk_monitor', col: 19, row: 2, solid: true },
+    { kind: 'meeting_table', col: 14, row: 3, solid: true },
+    { kind: 'plant', col: 9, row: 1, solid: true },
+
+    // === MANAGER ZONE (Kanan Atas) ===
+    { kind: 'bookshelf', col: 18, row: 1, solid: true },
+    { kind: 'cabinet', col: 19, row: 1, solid: true },
     { kind: 'desk_monitor', col: 20, row: 2, solid: true },
-    { kind: 'plant', col: 23, row: 5, solid: true },
-    // Tangga Naik
+    { kind: 'desk_monitor', col: 21, row: 2, solid: true },
+    { kind: 'floor_lamp', col: 22, row: 1, solid: true },
+    { kind: 'plant', col: 23, row: 1, solid: true },
+
+    // === TANGGA NAIK ===
     { kind: 'stairs_up', col: 25, row: 2, solid: true },
     { kind: 'stairs_up', col: 26, row: 2, solid: true },
-    // Frontend Pod (Fira + Tomi)
+
+    // === WORKSTATION ROWS KOHEHIF (Area Open-Plan Bawah — 2 Cluster Rapat & Rapi) ===
+    // Cluster Kiri: Frontend & Backend (Baris 1: row 10, Baris 2: row 13 -> lorong tengah luas)
+    { kind: 'plant', col: 1, row: 9, solid: true },
+    { kind: 'cabinet', col: 1, row: 11, solid: true },
+    { kind: 'floor_lamp', col: 1, row: 14, solid: true },
     { kind: 'desk_monitor', col: 3, row: 11, solid: true },
     { kind: 'desk_monitor', col: 4, row: 11, solid: true },
-    { kind: 'plant', col: 1, row: 14, solid: true },
-    // Backend Pod (Bima + Lina)
+    { kind: 'desk_monitor', col: 5, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 6, row: 11, solid: true },
+    { kind: 'bookshelf', col: 8, row: 14, solid: true },
+
+    // Cluster Tengah: Backend, QA & Mobile (menyatu rapi)
     { kind: 'desk_monitor', col: 10, row: 11, solid: true },
     { kind: 'desk_monitor', col: 11, row: 11, solid: true },
-    { kind: 'bookshelf', col: 14, row: 10, solid: true },
-    // QA & Mobile Pod (Nadia + Sari)
+    { kind: 'desk_monitor', col: 12, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 15, row: 11, solid: true },
     { kind: 'desk_monitor', col: 16, row: 11, solid: true },
     { kind: 'desk_monitor', col: 17, row: 11, solid: true },
-    { kind: 'bookshelf', col: 20, row: 10, solid: true },
-    // Research, DevOps, Security & Server Rack (Rian + Dika + Reza)
+    { kind: 'cabinet', col: 13, row: 14, solid: true },
+    { kind: 'plant', col: 14, row: 14, solid: true },
+
+    // Area Kolaborasi & Diskusi (Kanan Tengah)
+    { kind: 'rug', col: 20, row: 12, solid: false },
+    { kind: 'cafe_table', col: 20, row: 12, solid: true },
+    { kind: 'whiteboard', col: 20, row: 9, solid: true },
+    { kind: 'floor_lamp', col: 19, row: 14, solid: true },
+
+    // DevOps Desk + Server Rack RAPI menempel dinding kanan (col 26, row 10..12)
     { kind: 'desk_monitor', col: 22, row: 11, solid: true },
     { kind: 'desk_monitor', col: 23, row: 11, solid: true },
-    { kind: 'server_rack', col: 25, row: 10, solid: true },
     { kind: 'server_rack', col: 26, row: 10, solid: true },
     { kind: 'server_rack', col: 26, row: 11, solid: true },
+    { kind: 'server_rack', col: 26, row: 12, solid: true },
+    { kind: 'plant', col: 26, row: 14, solid: true },
   ],
   2: [
-    // UI/UX & 3D Creative Studio
+    // === UI/UX & 3D CREATIVE STUDIO (Kiri Atas) ===
     { kind: 'easel', col: 1, row: 1, solid: true },
+    { kind: 'easel', col: 2, row: 1, solid: true },
     { kind: 'desk_monitor', col: 3, row: 2, solid: true },
+    { kind: 'desk_monitor', col: 4, row: 2, solid: true },
     { kind: 'desk_monitor', col: 5, row: 2, solid: true },
+    { kind: 'cabinet', col: 6, row: 1, solid: true },
+    { kind: 'floor_lamp', col: 7, row: 1, solid: true },
     { kind: 'plant', col: 7, row: 5, solid: true },
-    // Product & Strategy Room
+
+    // === PRODUCT & STRATEGY GLASS ROOM (Tengah Atas) ===
+    { kind: 'rug', col: 12, row: 3, solid: false },
     { kind: 'whiteboard', col: 11, row: 1, solid: true },
-    { kind: 'whiteboard', col: 12, row: 1, solid: true },
+    { kind: 'tv_screen', col: 13, row: 1, solid: true },
+    { kind: 'bookshelf', col: 15, row: 1, solid: true },
     { kind: 'meeting_table', col: 11, row: 3, solid: true },
     { kind: 'meeting_table', col: 12, row: 3, solid: true },
-    { kind: 'bookshelf', col: 15, row: 1, solid: true },
-    // Data & AI Lab
+    { kind: 'meeting_table', col: 13, row: 3, solid: true },
+    { kind: 'plant', col: 9, row: 1, solid: true },
+
+    // === DATA & AI LAB (Kanan Atas) ===
     { kind: 'desk_monitor', col: 18, row: 2, solid: true },
+    { kind: 'desk_monitor', col: 19, row: 2, solid: true },
     { kind: 'desk_monitor', col: 20, row: 2, solid: true },
     { kind: 'server_rack', col: 23, row: 1, solid: true },
-    // Tangga Naik & Turun
+    { kind: 'server_rack', col: 23, row: 2, solid: true },
+
+    // === TANGGA NAIK & TURUN ===
     { kind: 'stairs_up', col: 25, row: 2, solid: true },
     { kind: 'stairs_down', col: 26, row: 2, solid: true },
-    // Content & Copywriting
+
+    // === OPEN-PLAN CREATIVE, GROWTH & OPS WORKSTATIONS (Bawah) ===
     { kind: 'bookshelf', col: 1, row: 10, solid: true },
+    { kind: 'cabinet', col: 1, row: 12, solid: true },
+    { kind: 'floor_lamp', col: 1, row: 14, solid: true },
     { kind: 'desk_monitor', col: 3, row: 11, solid: true },
-    { kind: 'sofa', col: 6, row: 13, solid: true },
-    // Growth & Marketing
+    { kind: 'desk_monitor', col: 4, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 5, row: 11, solid: true },
+    { kind: 'sofa', col: 6, row: 14, solid: true },
+    { kind: 'sofa', col: 7, row: 14, solid: true },
+
+    // Growth & Marketing Cluster
     { kind: 'desk_monitor', col: 10, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 11, row: 11, solid: true },
     { kind: 'desk_monitor', col: 12, row: 11, solid: true },
+    { kind: 'whiteboard', col: 11, row: 9, solid: true },
     { kind: 'plant', col: 9, row: 14, solid: true },
-    // Operations & Architecture
+
+    // Operations & Architecture Cluster
+    { kind: 'desk_monitor', col: 16, row: 11, solid: true },
     { kind: 'desk_monitor', col: 17, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 18, row: 11, solid: true },
     { kind: 'desk_monitor', col: 19, row: 11, solid: true },
-    { kind: 'bookshelf', col: 21, row: 10, solid: true },
-    // Mini Pantry
+    { kind: 'bookshelf', col: 20, row: 14, solid: true },
+
+    // Mini Pantry Cozy (Kanan Bawah)
+    { kind: 'bar_counter', col: 23, row: 10, solid: true },
+    { kind: 'bar_counter', col: 24, row: 10, solid: true },
     { kind: 'coffee_machine', col: 25, row: 10, solid: true },
-    { kind: 'cafe_table', col: 24, row: 12, solid: true },
+    { kind: 'water_cooler', col: 26, row: 10, solid: true },
+    { kind: 'cafe_table', col: 24, row: 13, solid: true },
     { kind: 'plant', col: 26, row: 14, solid: true },
   ],
   3: [
-    // Rooftop Garden
+    // === ROOFTOP GARDEN (Kiri Atas) ===
+    { kind: 'plant', col: 1, row: 1, solid: true },
     { kind: 'plant', col: 2, row: 1, solid: true },
     { kind: 'plant', col: 11, row: 1, solid: true },
     { kind: 'park_bench', col: 4, row: 2, solid: true },
     { kind: 'park_bench', col: 5, row: 2, solid: true },
     { kind: 'park_bench', col: 8, row: 2, solid: true },
     { kind: 'park_bench', col: 9, row: 2, solid: true },
-    { kind: 'plant', col: 2, row: 5, solid: true },
+    { kind: 'floor_lamp', col: 6, row: 1, solid: true },
+    { kind: 'plant', col: 1, row: 5, solid: true },
     { kind: 'plant', col: 11, row: 5, solid: true },
-    // Arcade & Game Zone
+
+    // === ARCADE & GAME DECK (Tengah Atas) ===
     { kind: 'arcade_machine', col: 15, row: 1, solid: true },
     { kind: 'arcade_machine', col: 17, row: 1, solid: true },
     { kind: 'arcade_machine', col: 19, row: 1, solid: true },
     { kind: 'arcade_machine', col: 21, row: 1, solid: true },
+    { kind: 'tv_screen', col: 23, row: 1, solid: true },
     { kind: 'beanbag', col: 16, row: 4, solid: true },
     { kind: 'beanbag', col: 20, row: 4, solid: true },
-    // Tangga Turun
+
+    // === TANGGA TURUN ===
     { kind: 'stairs_down', col: 25, row: 2, solid: true },
     { kind: 'stairs_down', col: 26, row: 2, solid: true },
-    // Rooftop Cafe Bar
-    { kind: 'coffee_machine', col: 2, row: 10, solid: true },
-    { kind: 'coffee_machine', col: 3, row: 10, solid: true },
-    { kind: 'cafe_table', col: 4, row: 12, solid: true },
-    { kind: 'cafe_table', col: 8, row: 12, solid: true },
+
+    // === ROOFTOP CAFE BAR (Kiri Bawah) ===
+    { kind: 'bar_counter', col: 2, row: 10, solid: true },
+    { kind: 'bar_counter', col: 3, row: 10, solid: true },
+    { kind: 'bar_counter', col: 4, row: 10, solid: true },
+    { kind: 'coffee_machine', col: 5, row: 10, solid: true },
+    { kind: 'water_cooler', col: 6, row: 10, solid: true },
+    { kind: 'cafe_table', col: 4, row: 13, solid: true },
+    { kind: 'cafe_table', col: 8, row: 13, solid: true },
+    { kind: 'floor_lamp', col: 1, row: 10, solid: true },
     { kind: 'plant', col: 11, row: 10, solid: true },
-    // Beanbag & Nap Chill Lounge
+
+    // === BEANBAG & NAP CHILL LOUNGE (Kanan Bawah) ===
+    { kind: 'rug', col: 17, row: 12, solid: false },
+    { kind: 'rug', col: 18, row: 12, solid: false },
     { kind: 'sofa', col: 16, row: 11, solid: true },
     { kind: 'sofa', col: 17, row: 11, solid: true },
-    { kind: 'beanbag', col: 20, row: 11, solid: true },
-    { kind: 'beanbag', col: 22, row: 11, solid: true },
-    { kind: 'beanbag', col: 24, row: 13, solid: true },
+    { kind: 'sofa', col: 18, row: 11, solid: true },
+    { kind: 'floor_lamp', col: 15, row: 11, solid: true },
+    { kind: 'beanbag', col: 21, row: 11, solid: true },
+    { kind: 'beanbag', col: 23, row: 11, solid: true },
+    { kind: 'beanbag', col: 22, row: 13, solid: true },
+    { kind: 'cafe_table', col: 25, row: 13, solid: true },
     { kind: 'plant', col: 26, row: 10, solid: true },
+    { kind: 'plant', col: 26, row: 14, solid: true },
   ],
 };
 
@@ -421,7 +462,7 @@ export const AGENT_ZONE_TILES: Record<
   manager: {
     lounge: { col: 2, row: 3 },
     meeting: { col: 12, row: 2 },
-    desk: { col: 19, row: 3 },
+    desk: { col: 20, row: 3 },
     server_rack: { col: 24, row: 12 },
   },
   researcher: {

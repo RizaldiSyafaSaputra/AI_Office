@@ -44,70 +44,72 @@ function FurnitureItem3D({
     case 'desk_monitor':
       return (
         <group position={[x, 0, z]}>
-          {/* Meja kayu */}
+          {/* Meja kayu oak terang modern (Cozy Studio) */}
           <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.88, 0.08, 0.62]} />
-            <meshStandardMaterial color="#854d0e" roughness={0.75} />
+            <boxGeometry args={[0.92, 0.07, 0.64]} />
+            <meshStandardMaterial color="#e2b987" roughness={0.68} />
           </mesh>
-          {/* Kaki meja */}
-          <mesh position={[-0.36, 0.22, -0.22]} castShadow>
-            <boxGeometry args={[0.07, 0.44, 0.07]} />
-            <meshStandardMaterial color="#334155" roughness={0.6} />
+          {/* Partisi pendek tipis di belakang meja (seperti workstation modern) */}
+          <mesh position={[0, 0.58, -0.3]}>
+            <boxGeometry args={[0.9, 0.24, 0.03]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
           </mesh>
-          <mesh position={[0.36, 0.22, -0.22]} castShadow>
-            <boxGeometry args={[0.07, 0.44, 0.07]} />
-            <meshStandardMaterial color="#334155" roughness={0.6} />
+          {/* Kaki meja putih bersih */}
+          <mesh position={[-0.38, 0.22, -0.22]} castShadow>
+            <boxGeometry args={[0.06, 0.44, 0.06]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
           </mesh>
-          <mesh position={[-0.36, 0.22, 0.22]} castShadow>
-            <boxGeometry args={[0.07, 0.44, 0.07]} />
-            <meshStandardMaterial color="#334155" roughness={0.6} />
+          <mesh position={[0.38, 0.22, -0.22]} castShadow>
+            <boxGeometry args={[0.06, 0.44, 0.06]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
           </mesh>
-          <mesh position={[0.36, 0.22, 0.22]} castShadow>
-            <boxGeometry args={[0.07, 0.44, 0.07]} />
-            <meshStandardMaterial color="#334155" roughness={0.6} />
+          <mesh position={[-0.38, 0.22, 0.22]} castShadow>
+            <boxGeometry args={[0.06, 0.44, 0.06]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
           </mesh>
-          {/* Stand & Layar Monitor menyala */}
+          <mesh position={[0.38, 0.22, 0.22]} castShadow>
+            <boxGeometry args={[0.06, 0.44, 0.06]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
+          </mesh>
+          {/* Stand & Layar Monitor modern */}
           <mesh position={[0, 0.56, -0.1]}>
-            <boxGeometry args={[0.1, 0.16, 0.08]} />
-            <meshStandardMaterial color="#1e293b" />
+            <boxGeometry args={[0.09, 0.16, 0.07]} />
+            <meshStandardMaterial color="#18181b" />
           </mesh>
           <mesh position={[0, 0.72, -0.1]} castShadow>
-            <boxGeometry args={[0.56, 0.34, 0.06]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.4} />
+            <boxGeometry args={[0.56, 0.33, 0.045]} />
+            <meshStandardMaterial color="#18181b" roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0.72, -0.065]}>
-            <planeGeometry args={[0.48, 0.26]} />
+          <mesh position={[0, 0.72, -0.072]}>
+            <planeGeometry args={[0.5, 0.27]} />
             <meshStandardMaterial
-              color="#38bdf8"
-              emissive="#0284c7"
-              emissiveIntensity={0.85}
+              color="#334155"
+              emissive="#0ea5e9"
+              emissiveIntensity={0.38}
             />
           </mesh>
-          {/* Keyboard */}
-          <mesh position={[0, 0.49, 0.14]}>
-            <boxGeometry args={[0.36, 0.03, 0.14]} />
-            <meshStandardMaterial color="#1e293b" />
+          {/* Keyboard putih/abu tipis */}
+          <mesh position={[0, 0.485, 0.14]}>
+            <boxGeometry args={[0.34, 0.025, 0.13]} />
+            <meshStandardMaterial color="#e2e8f0" />
           </mesh>
-          {/* Kursi Kantor 3D ergonomis tepat di depan meja (tile duduk karakter) */}
+          {/* Kursi Kantor 3D putih ergonomis (seperti referensi Innovatto Office!) */}
           <group position={[0, 0, 0.88]}>
-            {/* Kaki & roda kursi */}
             <mesh position={[0, 0.14, 0]}>
-              <cylinderGeometry args={[0.04, 0.05, 0.26, 8]} />
-              <meshStandardMaterial color="#334155" metalness={0.4} />
+              <cylinderGeometry args={[0.038, 0.048, 0.26, 8]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.35} />
             </mesh>
             <mesh position={[0, 0.03, 0]}>
-              <cylinderGeometry args={[0.24, 0.24, 0.05, 8]} />
-              <meshStandardMaterial color="#1e293b" />
+              <cylinderGeometry args={[0.23, 0.23, 0.045, 8]} />
+              <meshStandardMaterial color="#475569" />
             </mesh>
-            {/* Dudukan kursi */}
             <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
               <boxGeometry args={[0.42, 0.07, 0.42]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.75} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.65} />
             </mesh>
-            {/* Sandaran punggung (di belakang karakter, sisi +Z) */}
             <mesh position={[0, 0.54, 0.18]} castShadow>
-              <boxGeometry args={[0.4, 0.46, 0.07]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.7} />
+              <boxGeometry args={[0.4, 0.45, 0.065]} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.65} />
             </mesh>
           </group>
         </group>
@@ -115,7 +117,10 @@ function FurnitureItem3D({
 
     case 'server_rack':
       return (
-        <group position={[x, 0, z]}>
+        <group
+          position={[x, 0, z]}
+          rotation={[0, item.col >= 25 ? -Math.PI / 2 : 0, 0]}
+        >
           <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.76, 1.44, 0.72]} />
             <meshStandardMaterial
@@ -147,24 +152,21 @@ function FurnitureItem3D({
     case 'sofa':
       return (
         <group position={[x, 0, z]}>
-          {/* Dudukan */}
           <mesh position={[0, 0.22, 0.06]} castShadow receiveShadow>
             <boxGeometry args={[0.9, 0.3, 0.66]} />
-            <meshStandardMaterial color="#d97706" roughness={0.85} />
+            <meshStandardMaterial color="#d6a77a" roughness={0.88} />
           </mesh>
-          {/* Sandaran */}
           <mesh position={[0, 0.5, -0.22]} castShadow>
             <boxGeometry args={[0.9, 0.46, 0.18]} />
-            <meshStandardMaterial color="#b45309" roughness={0.85} />
+            <meshStandardMaterial color="#c08e5f" roughness={0.88} />
           </mesh>
-          {/* Sandaran tangan */}
           <mesh position={[-0.4, 0.36, 0.04]} castShadow>
             <boxGeometry args={[0.12, 0.24, 0.66]} />
-            <meshStandardMaterial color="#92400e" roughness={0.85} />
+            <meshStandardMaterial color="#b07d4f" roughness={0.88} />
           </mesh>
           <mesh position={[0.4, 0.36, 0.04]} castShadow>
             <boxGeometry args={[0.12, 0.24, 0.66]} />
-            <meshStandardMaterial color="#92400e" roughness={0.85} />
+            <meshStandardMaterial color="#b07d4f" roughness={0.88} />
           </mesh>
         </group>
       );
@@ -202,19 +204,19 @@ function FurnitureItem3D({
     case 'plant':
       return (
         <group position={[x, 0, z]}>
-          {/* Pot terakota */}
+          {/* Pot keramik putih minimalis modern */}
           <mesh position={[0, 0.18, 0]} castShadow>
-            <cylinderGeometry args={[0.22, 0.16, 0.36, 8]} />
-            <meshStandardMaterial color="#c2410c" roughness={0.85} />
+            <cylinderGeometry args={[0.23, 0.17, 0.36, 10]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
           </mesh>
-          {/* Daun voxel bertingkat */}
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <boxGeometry args={[0.44, 0.34, 0.44]} />
-            <meshStandardMaterial color="#16a34a" roughness={0.8} />
+          {/* Daun low-poly segar bertingkat */}
+          <mesh position={[0, 0.52, 0]} castShadow>
+            <dodecahedronGeometry args={[0.3, 0]} />
+            <meshStandardMaterial color="#4ade80" roughness={0.78} />
           </mesh>
-          <mesh position={[0, 0.76, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.24, 0.28]} />
-            <meshStandardMaterial color="#22c55e" roughness={0.8} />
+          <mesh position={[0, 0.78, 0]} castShadow>
+            <dodecahedronGeometry args={[0.2, 0]} />
+            <meshStandardMaterial color="#22c55e" roughness={0.78} />
           </mesh>
         </group>
       );
@@ -222,31 +224,27 @@ function FurnitureItem3D({
     case 'meeting_table':
       return (
         <group position={[x, 0, z]}>
+          {/* Meja rapat kayu oak terang + kursi putih */}
           <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.96, 0.08, 0.78]} />
-            <meshStandardMaterial
-              color="#64748b"
-              roughness={0.5}
-              metalness={0.15}
-            />
+            <meshStandardMaterial color="#e2b987" roughness={0.65} />
           </mesh>
           <mesh position={[0, 0.23, 0]} castShadow>
-            <boxGeometry args={[0.22, 0.46, 0.22]} />
-            <meshStandardMaterial color="#334155" />
+            <boxGeometry args={[0.18, 0.46, 0.18]} />
+            <meshStandardMaterial color="#f1f5f9" />
           </mesh>
-          {/* Kursi Rapat 3D di depan meja rapat */}
           <group position={[0, 0, 0.88]}>
             <mesh position={[0, 0.14, 0]}>
-              <cylinderGeometry args={[0.04, 0.05, 0.26, 8]} />
-              <meshStandardMaterial color="#475569" metalness={0.4} />
+              <cylinderGeometry args={[0.038, 0.048, 0.26, 8]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.35} />
             </mesh>
             <mesh position={[0, 0.28, 0]} castShadow>
               <boxGeometry args={[0.38, 0.07, 0.38]} />
-              <meshStandardMaterial color="#334155" roughness={0.75} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.65} />
             </mesh>
             <mesh position={[0, 0.52, 0.16]} castShadow>
               <boxGeometry args={[0.36, 0.42, 0.06]} />
-              <meshStandardMaterial color="#475569" roughness={0.7} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.65} />
             </mesh>
           </group>
         </group>
@@ -424,52 +422,174 @@ function FurnitureItem3D({
     case 'cafe_table':
       return (
         <group position={[x, 0, z]}>
+          {/* Meja diskusi/kafe bundar kayu oak terang + bangku stool putih (seperti referensi!) */}
           <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.42, 0.42, 0.07, 12]} />
-            <meshStandardMaterial color="#fef3c7" roughness={0.6} />
+            <cylinderGeometry args={[0.46, 0.46, 0.07, 14]} />
+            <meshStandardMaterial color="#e2b987" roughness={0.62} />
           </mesh>
           <mesh position={[0, 0.24, 0]} castShadow>
-            <cylinderGeometry args={[0.06, 0.08, 0.48, 8]} />
-            <meshStandardMaterial color="#475569" metalness={0.35} />
+            <cylinderGeometry args={[0.055, 0.075, 0.48, 8]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.25} />
           </mesh>
-          {/* Cangkir kopi mini */}
           <mesh position={[0.12, 0.57, 0.06]}>
-            <cylinderGeometry args={[0.06, 0.05, 0.11, 8]} />
+            <cylinderGeometry args={[0.055, 0.045, 0.11, 8]} />
             <meshStandardMaterial color="#f59e0b" />
           </mesh>
-          {/* 2 Kursi Kafe 3D di samping kiri & kanan meja */}
           {[-0.68, 0.68].map((cx, idx) => (
             <group key={idx} position={[cx, 0, 0]}>
               <mesh position={[0, 0.15, 0]}>
-                <cylinderGeometry args={[0.035, 0.045, 0.3, 8]} />
-                <meshStandardMaterial color="#475569" />
+                <cylinderGeometry args={[0.032, 0.042, 0.3, 8]} />
+                <meshStandardMaterial color="#94a3b8" />
               </mesh>
               <mesh position={[0, 0.31, 0]} castShadow>
-                <cylinderGeometry args={[0.19, 0.19, 0.06, 10]} />
-                <meshStandardMaterial color="#d97706" roughness={0.75} />
+                <cylinderGeometry args={[0.2, 0.2, 0.065, 12]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.6} />
               </mesh>
             </group>
           ))}
         </group>
       );
 
-    case 'easel':
-      return (
-        <group position={[x, 0, z]}>
-          <mesh position={[0, 0.55, 0]} rotation={[-0.18, 0, 0]} castShadow>
-            <boxGeometry args={[0.1, 1.15, 0.08]} />
-            <meshStandardMaterial color="#92400e" />
-          </mesh>
-          <mesh position={[0, 0.78, 0.08]} rotation={[-0.18, 0, 0]} castShadow>
-            <boxGeometry args={[0.64, 0.56, 0.05]} />
-            <meshStandardMaterial color="#fdf2f8" roughness={0.6} />
-          </mesh>
-          <mesh position={[0, 0.78, 0.115]} rotation={[-0.18, 0, 0]}>
-            <planeGeometry args={[0.48, 0.38]} />
-            <meshStandardMaterial color="#f472b6" />
-          </mesh>
-        </group>
-      );
+      case 'easel':
+        return (
+          <group position={[x, 0, z]}>
+            <mesh position={[0, 0.55, 0]} rotation={[-0.18, 0, 0]} castShadow>
+              <boxGeometry args={[0.1, 1.15, 0.08]} />
+              <meshStandardMaterial color="#92400e" />
+            </mesh>
+            <mesh position={[0, 0.78, 0.08]} rotation={[-0.18, 0, 0]} castShadow>
+              <boxGeometry args={[0.64, 0.56, 0.05]} />
+              <meshStandardMaterial color="#fdf2f8" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0.78, 0.115]} rotation={[-0.18, 0, 0]}>
+              <planeGeometry args={[0.48, 0.38]} />
+              <meshStandardMaterial color="#f472b6" />
+            </mesh>
+          </group>
+        );
+
+      case 'floor_lamp':
+        return (
+          <group position={[x, 0, z]}>
+            {/* Alas & tiang lampu berdiri cozy (seperti referensi Gambar 4) */}
+            <mesh position={[0, 0.03, 0]}>
+              <cylinderGeometry args={[0.2, 0.22, 0.06, 12]} />
+              <meshStandardMaterial color="#334155" metalness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.62, 0]} castShadow>
+              <cylinderGeometry args={[0.03, 0.03, 1.16, 8]} />
+              <meshStandardMaterial color="#475569" metalness={0.45} />
+            </mesh>
+            {/* Kap lampu kain menyala hangat */}
+            <mesh position={[0, 1.24, 0]} castShadow>
+              <cylinderGeometry args={[0.16, 0.24, 0.34, 12]} />
+              <meshStandardMaterial
+                color="#fef3c7"
+                emissive="#fbbf24"
+                emissiveIntensity={0.75}
+                roughness={0.8}
+              />
+            </mesh>
+          </group>
+        );
+
+      case 'rug':
+        return (
+          <group position={[x, 0.008, z]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[1.9, 1.5]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.95} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+              <planeGeometry args={[1.65, 1.25]} />
+              <meshStandardMaterial color="#cbd5e1" roughness={0.95} />
+            </mesh>
+          </group>
+        );
+
+      case 'cabinet':
+        return (
+          <group position={[x, 0, z]}>
+            <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.88, 0.84, 0.48]} />
+              <meshStandardMaterial color="#d4a373" roughness={0.72} />
+            </mesh>
+            {/* 2 pintu laci & pegangan */}
+            <mesh position={[-0.21, 0.42, 0.25]}>
+              <boxGeometry args={[0.38, 0.72, 0.03]} />
+              <meshStandardMaterial color="#e2b987" roughness={0.7} />
+            </mesh>
+            <mesh position={[0.21, 0.42, 0.25]}>
+              <boxGeometry args={[0.38, 0.72, 0.03]} />
+              <meshStandardMaterial color="#e2b987" roughness={0.7} />
+            </mesh>
+            <mesh position={[-0.06, 0.46, 0.275]}>
+              <boxGeometry args={[0.03, 0.14, 0.03]} />
+              <meshStandardMaterial color="#334155" />
+            </mesh>
+            <mesh position={[0.06, 0.46, 0.275]}>
+              <boxGeometry args={[0.03, 0.14, 0.03]} />
+              <meshStandardMaterial color="#334155" />
+            </mesh>
+          </group>
+        );
+
+      case 'water_cooler':
+        return (
+          <group position={[x, 0, z]}>
+            <mesh position={[0, 0.42, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.84, 0.42]} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.45} />
+            </mesh>
+            {/* Galon air biru jernih di atas */}
+            <mesh position={[0, 1.04, 0]} castShadow>
+              <cylinderGeometry args={[0.17, 0.17, 0.42, 12]} />
+              <meshStandardMaterial
+                color="#7dd3fc"
+                transparent
+                opacity={0.7}
+                roughness={0.15}
+              />
+            </mesh>
+          </group>
+        );
+
+      case 'tv_screen':
+        return (
+          <group position={[x, 0, z]}>
+            <mesh position={[0, 0.45, -0.18]} castShadow>
+              <boxGeometry args={[0.1, 0.9, 0.08]} />
+              <meshStandardMaterial color="#334155" />
+            </mesh>
+            <mesh position={[0, 1.0, -0.14]} castShadow>
+              <boxGeometry args={[1.3, 0.72, 0.06]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 1.0, -0.105]}>
+              <planeGeometry args={[1.18, 0.6]} />
+              <meshStandardMaterial
+                color="#1e293b"
+                emissive="#38bdf8"
+                emissiveIntensity={0.45}
+              />
+            </mesh>
+          </group>
+        );
+
+      case 'bar_counter':
+        return (
+          <group position={[x, 0, z]}>
+            <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.98, 0.92, 0.56]} />
+              <meshStandardMaterial color="#8d6e63" roughness={0.78} />
+            </mesh>
+            {/* Top table kayu oak terang */}
+            <mesh position={[0, 0.95, 0]} castShadow>
+              <boxGeometry args={[1.0, 0.08, 0.64]} />
+              <meshStandardMaterial color="#e2b987" roughness={0.6} />
+            </mesh>
+          </group>
+        );
 
       default:
         return null;

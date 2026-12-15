@@ -24,16 +24,17 @@ export function tileToWorld(col: number, row: number): [number, number] {
   return [col - MAP_COLS / 2 + 0.5, row - MAP_ROWS / 2 + 0.5];
 }
 
-const TILE_COLORS: Record<FloorTileKind, { bg: string; alt: string }> = {
-  wood: { bg: '#5a3d29', alt: '#684730' },
-  carpet: { bg: '#1e293b', alt: '#253349' },
-  hall: { bg: '#334155', alt: '#3d4d63' },
-  tech: { bg: '#131f38', alt: '#1b2b4a' },
-  wall: { bg: '#1e293b', alt: '#1e293b' },
-  grass: { bg: '#166534', alt: '#15803d' },
-  creative: { bg: '#3b0764', alt: '#4c1d95' },
-  arcade_floor: { bg: '#1e1b4b', alt: '#312e81' },
-  cafe_tile: { bg: '#78350f', alt: '#92400e' },
+// Palet Lantai Polos Ubin Kayu Oak Hangat (tanpa pola papan catur, mengacu ke gambar referensi 4!)
+const TILE_COLORS: Record<FloorTileKind, string> = {
+  wood: '#c89666', // Kayu oak hangat polos & menyatu
+  carpet: '#c89666',
+  hall: '#c89666', // Seluruh lantai L1 & L2 ubin kayu oak polos hangat
+  tech: '#c89666',
+  wall: '#374151',
+  grass: '#388e3c', // Rumput Rooftop hijau lembut menyatu (bukan catur)
+  creative: '#c89666',
+  arcade_floor: '#b9895b',
+  cafe_tile: '#b5835a', // Dek kayu kafe hangat
 };
 
 function createCleanFloorTexture(floor: FloorNumber): THREE.CanvasTexture {
@@ -54,17 +55,29 @@ function createCleanFloorTexture(floor: FloorNumber): THREE.CanvasTexture {
       if (!row) continue;
       for (let c = 0; c < MAP_COLS; c++) {
         const kind = row[c] ?? 'wall';
-        const palette = TILE_COLORS[kind];
+        const baseColor = TILE_COLORS[kind];
         const x = c * pxPerTile;
         const y = r * pxPerTile;
 
-        ctx.fillStyle = (c + r) % 2 === 0 ? palette.bg : palette.alt;
+        ctx.fillStyle = baseColor;
         ctx.fillRect(x, y, pxPerTile, pxPerTile);
 
-        if (kind !== 'wall') {
-          ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 0.5, y + 0.5, pxPerTile - 1, pxPerTile - 1);
+        if (kind === 'grass') {
+          // Tekstur rumput halus tanpa pola kotak catur
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+          ctx.fillRect(x + 12, y + 18, 6, 3);
+          ctx.fillRect(x + 38, y + 44, 6, 3);
+        } else if (kind !== 'wall') {
+          // Serat ubin/papan kayu oak tipis & lembut (persis referensi Gambar 4)
+          ctx.fillStyle = 'rgba(92, 54, 24, 0.13)';
+          ctx.fillRect(x, y + 21, pxPerTile, 1.5);
+          ctx.fillRect(x, y + 43, pxPerTile, 1.5);
+          ctx.fillRect(x, y + 62.5, pxPerTile, 1.5);
+          // Sambungan vertikal antar papan bergantian halus
+          const jointX = (r % 2 === 0 ? 18 : 44);
+          ctx.fillRect(x + jointX, y, 1.2, 21);
+          ctx.fillRect(x + ((jointX + 26) % 64), y + 21, 1.2, 22);
+          ctx.fillRect(x + ((jointX + 10) % 64), y + 43, 1.2, 21);
         }
       }
     }
@@ -210,41 +223,41 @@ function AutoGlassDoor3D({
         <meshStandardMaterial color="#94a3b8" metalness={0.55} roughness={0.35} />
       </mesh>
 
-      {/* Daun Pintu Kaca Kiri */}
+      {/* Daun Pintu Kaca Kiri (bingkai hitam minimalis) */}
       <group ref={leftLeafRef} position={[-leafWidth / 2, doorHeight / 2, 0]}>
         <mesh>
-          <boxGeometry args={[leafWidth - 0.03, doorHeight, 0.05]} />
+          <boxGeometry args={[leafWidth - 0.03, doorHeight, 0.04]} />
           <meshStandardMaterial
-            color="#7dd3fc"
+            color="#e2e8f0"
             transparent
-            opacity={0.34}
-            roughness={0.15}
+            opacity={0.28}
+            roughness={0.12}
             metalness={0.2}
           />
         </mesh>
-        {/* Gagang pintu kanan */}
-        <mesh position={[leafWidth / 2 - 0.08, -0.05, 0.04]}>
-          <boxGeometry args={[0.04, 0.28, 0.04]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.2} />
+        {/* Gagang pintu hitam elegan */}
+        <mesh position={[leafWidth / 2 - 0.08, -0.05, 0.035]}>
+          <boxGeometry args={[0.035, 0.28, 0.035]} />
+          <meshStandardMaterial color="#18181b" metalness={0.6} roughness={0.3} />
         </mesh>
       </group>
 
-      {/* Daun Pintu Kaca Kanan */}
+      {/* Daun Pintu Kaca Kanan (bingkai hitam minimalis) */}
       <group ref={rightLeafRef} position={[leafWidth / 2, doorHeight / 2, 0]}>
         <mesh>
-          <boxGeometry args={[leafWidth - 0.03, doorHeight, 0.05]} />
+          <boxGeometry args={[leafWidth - 0.03, doorHeight, 0.04]} />
           <meshStandardMaterial
-            color="#7dd3fc"
+            color="#e2e8f0"
             transparent
-            opacity={0.34}
-            roughness={0.15}
+            opacity={0.28}
+            roughness={0.12}
             metalness={0.2}
           />
         </mesh>
-        {/* Gagang pintu kiri */}
-        <mesh position={[-leafWidth / 2 + 0.08, -0.05, 0.04]}>
-          <boxGeometry args={[0.04, 0.28, 0.04]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.2} />
+        {/* Gagang pintu hitam elegan */}
+        <mesh position={[-leafWidth / 2 + 0.08, -0.05, 0.035]}>
+          <boxGeometry args={[0.035, 0.28, 0.035]} />
+          <meshStandardMaterial color="#18181b" metalness={0.6} roughness={0.3} />
         </mesh>
       </group>
     </group>
@@ -287,6 +300,7 @@ export function Office3DFloorPlane({
       z: number;
       height: number;
       isGlass: boolean;
+      isVertical: boolean;
     }> = [];
 
     for (let r = 0; r < MAP_ROWS; r++) {
@@ -318,12 +332,17 @@ export function Office3DFloorPlane({
           height = isBackWall || isSideWall || isFrontWall ? 1.85 : 1.5;
         }
 
+        const isVertical =
+          (isSideWall && !isFrontWall && !isBackWall) ||
+          (r >= 1 && r <= 5 && (c === 8 || c === 17 || c === 24));
+
         blocks.push({
           key: `${floor}-w-${c}-${r}`,
           x,
           z,
           height,
           isGlass,
+          isVertical,
         });
       }
     }
@@ -367,12 +386,10 @@ export function Office3DFloorPlane({
     return { wallBlocks: blocks, doorOpenings: doors };
   }, [floor, wallMode]);
 
-  const wallAccentColor =
-    floor === 1 ? '#334155' : floor === 2 ? '#3b2d54' : '#1e3a3a';
-  const glassTintColor =
-    floor === 1 ? '#38bdf8' : floor === 2 ? '#c084fc' : '#34d399';
-  const trimColor =
-    floor === 1 ? '#64748b' : floor === 2 ? '#a855f7' : '#34d399';
+  // Gaya Cozy Modern Loft: bingkai hitam matte + kaca bening tipis (bukan neon futuristik)
+  const wallAccentColor = '#3f4652';
+  const glassTintColor = '#e2e8f0';
+  const trimColor = '#18181b';
 
   const doorHeight =
     floor === 3 ? 0.95 : wallMode === 'low' ? 0.5 : 1.48;
@@ -428,29 +445,54 @@ export function Office3DFloorPlane({
           ))
         : null}
 
-      {/* Dinding 3D (Kaca Transparan / Cutaway / Rendah / Penuh) */}
+      {/* Dinding 3D (Black-Framed Loft Glass / Cutaway / Rendah / Penuh) */}
       {wallBlocks.map((b) => (
-        <group key={b.key} position={[b.x, 0, b.z]}>
+        <group
+          key={b.key}
+          position={[b.x, 0, b.z]}
+          rotation={[0, b.isGlass && b.isVertical ? Math.PI / 2 : 0, 0]}
+        >
           <mesh
             position={[0, b.height / 2, 0]}
             castShadow={!b.isGlass}
             receiveShadow={!b.isGlass}
           >
             <boxGeometry
-              args={[b.isGlass ? 0.96 : 0.98, b.height, b.isGlass ? 0.96 : 0.98]}
+              args={[
+                b.isGlass ? 0.96 : 0.98,
+                b.height,
+                b.isGlass ? 0.14 : 0.98,
+              ]}
             />
             <meshStandardMaterial
               color={b.isGlass ? glassTintColor : wallAccentColor}
-              roughness={b.isGlass ? 0.12 : 0.78}
-              metalness={b.isGlass ? 0.35 : 0.08}
+              roughness={b.isGlass ? 0.1 : 0.78}
+              metalness={b.isGlass ? 0.25 : 0.08}
               transparent={b.isGlass}
-              opacity={b.isGlass ? 0.2 : 1}
+              opacity={b.isGlass ? 0.18 : 1}
               depthWrite={!b.isGlass}
             />
           </mesh>
-          {/* Lis aluminium/aksen atas dinding */}
+          {/* Bingkai hitam tipis vertikal & horizontal (Black-Framed Loft Partition ala referensi!) */}
+          {b.isGlass ? (
+            <>
+              <mesh position={[-0.47, b.height / 2, 0]}>
+                <boxGeometry args={[0.05, b.height, 0.08]} />
+                <meshStandardMaterial color="#18181b" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, b.height * 0.5, 0]}>
+                <boxGeometry args={[0.98, 0.045, 0.07]} />
+                <meshStandardMaterial color="#18181b" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0.03, 0]}>
+                <boxGeometry args={[0.98, 0.06, 0.09]} />
+                <meshStandardMaterial color="#18181b" roughness={0.5} />
+              </mesh>
+            </>
+          ) : null}
+          {/* Lis hitam modern atas dinding */}
           <mesh position={[0, b.height + 0.03, 0]}>
-            <boxGeometry args={[1.0, 0.055, 1.0]} />
+            <boxGeometry args={[1.0, 0.055, b.isGlass ? 0.1 : 1.0]} />
             <meshStandardMaterial
               color={trimColor}
               roughness={0.45}

@@ -346,6 +346,56 @@ export function generateOfficePixelTextures(scene: Phaser.Scene): void {
     g.fillStyle(0x38bdf8);
     g.fillRect(16, 12, 7, 6);
   });
+
+  // 24. Lampu Berdiri Cozy
+  makeTex(scene, 'furn_floor_lamp', (g) => {
+    g.fillStyle(0x94a3b8);
+    g.fillRect(14, 14, 4, 14);
+    g.fillRect(10, 26, 12, 3);
+    g.fillStyle(0xfef08a);
+    g.fillRect(8, 4, 16, 10);
+  });
+
+  // 25. Karpet Tenun Lembut
+  makeTex(scene, 'furn_rug', (g) => {
+    g.fillStyle(0x78716c, 0.55);
+    g.fillRect(2, 2, 28, 28);
+    g.fillStyle(0xd6d3d1, 0.45);
+    g.fillRect(5, 5, 22, 22);
+  });
+
+  // 26. Lemari Kabinet Kayu
+  makeTex(scene, 'furn_cabinet', (g) => {
+    g.fillStyle(0xb45309);
+    g.fillRect(3, 4, 26, 24);
+    g.fillStyle(0xd97706);
+    g.fillRect(5, 6, 10, 20);
+    g.fillRect(17, 6, 10, 20);
+  });
+
+  // 27. Dispenser Air Minum
+  makeTex(scene, 'furn_water_cooler', (g) => {
+    g.fillStyle(0xe2e8f0);
+    g.fillRect(8, 12, 16, 16);
+    g.fillStyle(0x38bdf8);
+    g.fillRect(10, 3, 12, 10);
+  });
+
+  // 28. Layar TV / Dashboard Besar
+  makeTex(scene, 'furn_tv_screen', (g) => {
+    g.fillStyle(0x0f172a);
+    g.fillRect(2, 6, 28, 18);
+    g.fillStyle(0x38bdf8);
+    g.fillRect(4, 8, 24, 14);
+  });
+
+  // 29. Meja Bar Kafe Kayu
+  makeTex(scene, 'furn_bar_counter', (g) => {
+    g.fillStyle(0x92400e);
+    g.fillRect(1, 6, 30, 20);
+    g.fillStyle(0xfde68a);
+    g.fillRect(2, 7, 28, 6);
+  });
 }
 
 function hexStringToNumber(hex: string, fallback = 0x38bdf8): number {
