@@ -153,6 +153,206 @@ function createNameplateTexture(
   return tex;
 }
 
+function createParticleTexture(symbol: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = 'bold 72px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(symbol, 64, 68);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+type AccessoryKind = 'glasses_tie' | 'headphones' | 'cap' | 'glasses' | 'beanie';
+
+function resolveAccessoryKind(agentId: string): AccessoryKind {
+  if (agentId === 'manager' || agentId === 'npc_maya') return 'glasses_tie';
+  if (
+    agentId === 'frontend' ||
+    agentId === 'npc_kiki' ||
+    agentId === 'npc_bagas' ||
+    agentId === 'npc_citra'
+  ) {
+    return 'headphones';
+  }
+  if (
+    agentId === 'backend' ||
+    agentId === 'npc_dika' ||
+    agentId === 'npc_tomi' ||
+    agentId === 'npc_reza'
+  ) {
+    return 'cap';
+  }
+  if (
+    agentId === 'researcher' ||
+    agentId === 'npc_nadia' ||
+    agentId === 'npc_fajar' ||
+    agentId === 'npc_hendra' ||
+    agentId === 'npc_alif'
+  ) {
+    return 'glasses';
+  }
+  return 'beanie';
+}
+
+function CharacterAccessory3D({
+  kind,
+  accentColor,
+}: {
+  kind: AccessoryKind;
+  accentColor: string;
+}) {
+  switch (kind) {
+    case 'glasses_tie':
+      return (
+        <group>
+          {/* Kacamata pintar bingkai hitam */}
+          <mesh position={[-0.085, 0.99, 0.195]}>
+            <boxGeometry args={[0.11, 0.085, 0.02]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.3} />
+          </mesh>
+          <mesh position={[0.085, 0.99, 0.195]}>
+            <boxGeometry args={[0.11, 0.085, 0.02]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 1.0, 0.195]}>
+            <boxGeometry args={[0.06, 0.02, 0.02]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          {/* Dasi rapi di dada */}
+          <mesh position={[0, 0.58, 0.13]}>
+            <boxGeometry args={[0.07, 0.24, 0.025]} />
+            <meshStandardMaterial color="#dc2626" roughness={0.5} />
+          </mesh>
+        </group>
+      );
+
+    case 'headphones':
+      return (
+        <group>
+          {/* Band headphone melengkung di atas kepala */}
+          <mesh position={[0, 1.22, 0]}>
+            <boxGeometry args={[0.45, 0.045, 0.07]} />
+            <meshStandardMaterial color="#18181b" roughness={0.4} />
+          </mesh>
+          {/* Earcup kiri & kanan warna aksen */}
+          <mesh position={[-0.22, 1.0, 0]}>
+            <boxGeometry args={[0.06, 0.16, 0.14]} />
+            <meshStandardMaterial color={accentColor} roughness={0.4} />
+          </mesh>
+          <mesh position={[0.22, 1.0, 0]}>
+            <boxGeometry args={[0.06, 0.16, 0.14]} />
+            <meshStandardMaterial color={accentColor} roughness={0.4} />
+          </mesh>
+        </group>
+      );
+
+    case 'cap':
+      return (
+        <group>
+          {/* Topi baseball low-poly */}
+          <mesh position={[0, 1.19, 0]}>
+            <boxGeometry args={[0.42, 0.09, 0.4]} />
+            <meshStandardMaterial color={accentColor} roughness={0.65} />
+          </mesh>
+          {/* Visor depan topi */}
+          <mesh position={[0, 1.15, 0.24]}>
+            <boxGeometry args={[0.38, 0.035, 0.16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.65} />
+          </mesh>
+        </group>
+      );
+
+    case 'glasses':
+      return (
+        <group>
+          {/* Kacamata lab/riset modern */}
+          <mesh position={[-0.085, 0.99, 0.195]}>
+            <boxGeometry args={[0.11, 0.08, 0.02]} />
+            <meshStandardMaterial
+              color="#38bdf8"
+              transparent
+              opacity={0.55}
+              roughness={0.2}
+            />
+          </mesh>
+          <mesh position={[0.085, 0.99, 0.195]}>
+            <boxGeometry args={[0.11, 0.08, 0.02]} />
+            <meshStandardMaterial
+              color="#38bdf8"
+              transparent
+              opacity={0.55}
+              roughness={0.2}
+            />
+          </mesh>
+          <mesh position={[0, 1.0, 0.195]}>
+            <boxGeometry args={[0.06, 0.02, 0.02]} />
+            <meshStandardMaterial color="#334155" />
+          </mesh>
+        </group>
+      );
+
+    case 'beanie':
+    default:
+      return (
+        <group>
+          {/* Topi beanie santai + pom-pom kecil */}
+          <mesh position={[0, 1.2, -0.01]}>
+            <boxGeometry args={[0.4, 0.1, 0.38]} />
+            <meshStandardMaterial color={accentColor} roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 1.28, -0.01]}>
+            <sphereGeometry args={[0.065, 8, 8]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.85} />
+          </mesh>
+        </group>
+      );
+  }
+}
+
+function FloatingEmoteParticles3D({ symbol }: { symbol: string }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const tex = useMemo(() => createParticleTexture(symbol), [symbol]);
+  const ageRef = useRef(0);
+
+  useEffect(() => {
+    ageRef.current = 0;
+    return () => {
+      tex.dispose();
+    };
+  }, [tex]);
+
+  useFrame((_, delta) => {
+    ageRef.current += Math.min(delta, 0.05);
+    const t = ageRef.current;
+    if (!groupRef.current) return;
+    groupRef.current.position.y = 1.45 + Math.min(t * 0.42, 0.95);
+    groupRef.current.rotation.y = t * 1.4;
+  });
+
+  return (
+    <group ref={groupRef} position={[0, 1.45, 0]}>
+      <sprite position={[-0.28, 0.12, 0]} scale={[0.38, 0.38, 1]} renderOrder={22}>
+        <spriteMaterial map={tex} transparent depthWrite={false} />
+      </sprite>
+      <sprite position={[0.26, 0.24, 0.1]} scale={[0.34, 0.34, 1]} renderOrder={22}>
+        <spriteMaterial map={tex} transparent depthWrite={false} />
+      </sprite>
+      <sprite position={[0, 0.38, -0.1]} scale={[0.42, 0.42, 1]} renderOrder={22}>
+        <spriteMaterial map={tex} transparent depthWrite={false} />
+      </sprite>
+    </group>
+  );
+}
+
 /**
  * Karakter 3D Low-Poly / Voxel dengan Pathfinding A* (EasyStar.js) anti tembus tembok,
  * sinkronisasi zona tugas real-time, ambient wander, serta reaksi interaksi Boss (Phase 6B-3).
@@ -197,6 +397,12 @@ export function VoxelCharacter3D({
   const [reactionMood, setReactionMood] = useState<
     'none' | 'happy' | 'nervous'
   >('none');
+  const [particleSymbol, setParticleSymbol] = useState<string | null>(null);
+
+  const accessoryKind = useMemo(
+    () => resolveAccessoryKind(profile.id),
+    [profile.id],
+  );
 
   const [startX, startZ] = useMemo(
     () => tileToWorld(initialTile.col, initialTile.row),
@@ -278,6 +484,7 @@ export function VoxelCharacter3D({
     elapsed: Math.random() * Math.PI * 2,
     seatOffsetX: 0,
     seatOffsetZ: 0,
+    animatedY: floorElevationY,
   });
 
   // Jika karakter baru pindah lantai lewat tangga, langsung jalan keluar dari ruang tangga ke spot santai lantai baru!
@@ -351,17 +558,25 @@ export function VoxelCharacter3D({
     };
   }, [profile.id, floor, state, targetZone, bubbleText, pathfinder]);
 
-  // Reaksi saat Boss menekan tombol Puji / Kopi / Sapa / Tegur
+  // Reaksi saat Boss menekan tombol Puji / Kopi / Sapa / Tegur + Partikel 3D
   useEffect(() => {
     if (!bossReaction) return;
     const list = BOSS_REACTION_BUBBLES[bossReaction.action];
     const line = list[Math.floor(Math.random() * list.length)]!;
+    const symbolMap: Record<BossInteractionType, string> = {
+      praise: '❤️',
+      coffee: '☕',
+      greet: '✨',
+      scold: '⚡',
+    };
     setReactionBubble(line);
     setReactionMood(bossReaction.action === 'scold' ? 'nervous' : 'happy');
+    setParticleSymbol(symbolMap[bossReaction.action]);
 
     const timer = window.setTimeout(() => {
       setReactionBubble(undefined);
       setReactionMood('none');
+      setParticleSymbol(null);
     }, 3400);
 
     return () => window.clearTimeout(timer);
@@ -391,6 +606,8 @@ export function VoxelCharacter3D({
     const m = motionRef.current;
     m.elapsed += dt;
     const t = m.elapsed;
+
+    m.animatedY = floorElevationY;
 
     // 1. Ikuti antrean jalur A* (tile demi tile melewati pintu & memutari meja)
     if (m.pathQueue.length > 0) {
@@ -553,7 +770,7 @@ export function VoxelCharacter3D({
     if (rootRef.current) {
       const jitterX =
         reactionMood === 'nervous' ? Math.sin(t * 42) * 0.04 : 0;
-      rootRef.current.position.set(renderX + jitterX, floorElevationY, renderZ);
+      rootRef.current.position.set(renderX + jitterX, m.animatedY, renderZ);
       rootRef.current.rotation.y = m.yaw;
     }
 
@@ -613,9 +830,9 @@ export function VoxelCharacter3D({
       bodyRef.current.position.y = bob;
     }
 
-    // 4. Proyeksikan posisi kepala ke koordinat layar 2D (memperhitungkan elevasi lantai gedung bertingkat)
+    // 4. Proyeksikan posisi kepala ke koordinat layar 2D (memperhitungkan elevasi vertikal live)
     if (isSelected && onSelectedScreenPos) {
-      projVec.set(renderX, floorElevationY + 1.95, renderZ);
+      projVec.set(renderX, m.animatedY + 1.95, renderZ);
       projVec.project(camera);
       const sx = (projVec.x * 0.5 + 0.5) * size.width;
       const sy = (-projVec.y * 0.5 + 0.5) * size.height;
@@ -735,7 +952,19 @@ export function VoxelCharacter3D({
           />
           <meshBasicMaterial color="#0f172a" />
         </mesh>
+        {/* Aksesori 3D unik per peran (Kacamata/Dasi, Headphone, Topi, Beanie) */}
+        <CharacterAccessory3D
+          kind={accessoryKind}
+          accentColor={profile.accentColor}
+        />
       </group>
+
+      {/* Partikel 3D melayang saat interaksi Boss atau sedang WORKING */}
+      {particleSymbol ? (
+        <FloatingEmoteParticles3D symbol={particleSymbol} />
+      ) : state === 'WORKING' ? (
+        <FloatingEmoteParticles3D symbol="💻" />
+      ) : null}
 
       {/* Label Nama & Speech Bubble (Native Three.js Billboard Sprite) */}
       <sprite position={[0, 1.58, 0]} scale={[2.35, 0.88, 1]} renderOrder={15}>
