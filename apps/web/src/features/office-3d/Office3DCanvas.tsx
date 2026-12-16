@@ -51,8 +51,15 @@ const CORE_IDS = new Set(['manager', 'researcher', 'frontend', 'backend']);
 const FLOOR_ELEVATION_STEP = 3.4;
 const ALL_FLOORS: readonly FloorNumber[] = [1, 2, 3];
 
+function resolveAutoLightingPreset(): LightingPreset {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 16) return 'day';
+  if (hour >= 16 && hour < 19) return 'sunset';
+  return 'night';
+}
+
 /** Mengarahkan fokus target Y OrbitControls secara halus saat memilih lantai di mode Gedung 3L */
-function SmoothCameraTargetY({
+function SmoothCameraController({
   controlsRef,
   targetY,
 }: {
@@ -64,7 +71,7 @@ function SmoothCameraTargetY({
     if (!ctrl) return;
     const dy = targetY - ctrl.target.y;
     if (Math.abs(dy) > 0.01) {
-      ctrl.target.y += dy * Math.min(1, delta * 6);
+      ctrl.target.y += dy * Math.min(1, delta * 6.5);
       ctrl.update();
     }
   });
@@ -83,11 +90,16 @@ export default function Office3DCanvas({
   );
   const [activeFloor, setActiveFloor] = useState<FloorNumber>(1);
   const [wallMode, setWallMode] = useState<WallDisplayMode>('glass');
-  const [lightingPreset, setLightingPreset] =
-    useState<LightingPreset>('night');
+  const [lightingMode, setLightingMode] = useState<'auto' | LightingPreset>(
+    'auto',
+  );
+  const [autoPreset, setAutoPreset] = useState<LightingPreset>(() =>
+    resolveAutoLightingPreset(),
+  );
   const [qualityMode, setQualityMode] =
     useState<RenderQualityMode>('balanced');
   const [ambientEnabled, setAmbientEnabled] = useState(true);
+  const [isDisplayMenuOpen, setIsDisplayMenuOpen] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [bossReactions, setBossReactions] = useState<
     Record<string, BossReactionPayload>
@@ -112,6 +124,19 @@ export default function Office3DCanvas({
 
   // Satu instance PathfinderSystem (EasyStar.js A* untuk 3 lantai — anti tembus tembok!)
   const pathfinder = useMemo(() => new PathfinderSystem(), []);
+
+  // Perbarui Auto Day/Night setiap 60 detik mengikuti jam asli laptop
+  useEffect(() => {
+    if (lightingMode !== 'auto') return;
+    setAutoPreset(resolveAutoLightingPreset());
+    const id = window.setInterval(() => {
+      setAutoPreset(resolveAutoLightingPreset());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [lightingMode]);
+
+  const effectiveLightingPreset: LightingPreset =
+    lightingMode === 'auto' ? autoPreset : lightingMode;
 
   useEffect(() => {
     const unsubInteract = gameEventBus.on(
@@ -379,9 +404,15 @@ export default function Office3DCanvas({
     );
   }
 
-  function cycleLightingPreset() {
-    setLightingPreset((prev) =>
-      prev === 'night' ? 'sunset' : prev === 'sunset' ? 'day' : 'night',
+  function cycleLightingMode() {
+    setLightingMode((prev) =>
+      prev === 'auto'
+        ? 'night'
+        : prev === 'night'
+          ? 'sunset'
+          : prev === 'sunset'
+            ? 'day'
+            : 'auto',
     );
   }
 
@@ -406,10 +437,13 @@ export default function Office3DCanvas({
           toneMappingExposure: 1.08,
         }}
         camera={{ position: [0, 17.5, 25], fov: 42, near: 0.1, far: 150 }}
-        onPointerMissed={() => setSelectedAgentId(null)}
+        onPointerMissed={() => {
+          setSelectedAgentId(null);
+          setIsDisplayMenuOpen(false);
+        }}
       >
         <Office3DLighting
-          preset={lightingPreset}
+          preset={effectiveLightingPreset}
           quality={qualityMode}
           isStacked={buildingMode === 'stacked'}
         />
@@ -446,7 +480,7 @@ export default function Office3DCanvas({
 
               <Office3DCanopyAndLights
                 floor={floorNum}
-                lightingPreset={lightingPreset}
+                lightingPreset={effectiveLightingPreset}
               />
             </group>
           );
@@ -491,7 +525,7 @@ export default function Office3DCanvas({
           );
         })}
 
-        <SmoothCameraTargetY
+        <SmoothCameraController
           controlsRef={controlsRef}
           targetY={cameraTargetY}
         />
@@ -565,15 +599,87 @@ export default function Office3DCanvas({
         </div>
       ) : null}
 
-      {/* Hint sudut pandang 3D */}
-      <div className="pointer-events-none fixed bottom-16 right-4 z-20 rounded-lg border border-slate-800/80 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur-sm">
-        🏢 {buildingMode === 'stacked' ? 'Gedung 3 Lantai Kaca' : 'Fokus 1 Lantai'} •{' '}
-        <span className="text-sky-300">
-          {FLOOR_METADATA[activeFloor].title}
-        </span>
-      </div>
+      {/* Popover Tampilan (Dinding, Pencahayaan Auto/Malam/Senja/Siang, Kualitas GPU, Hidup ON/OFF) */}
+      {isDisplayMenuOpen ? (
+        <div className="pointer-events-auto fixed bottom-16 right-4 z-30 w-64 space-y-2.5 rounded-2xl border border-slate-700/90 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span className="text-[11px] font-bold text-slate-200">
+              🎨 Pengaturan Tampilan 3D
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsDisplayMenuOpen(false)}
+              className="text-[11px] text-slate-400 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
 
-      {/* Floating Controls Kanan Bawah */}
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">Gaya Dinding</span>
+            <button
+              type="button"
+              onClick={cycleWallMode}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-medium text-slate-200 hover:bg-slate-800"
+            >
+              {wallMode === 'glass'
+                ? '🪟 Kaca'
+                : wallMode === 'cutaway'
+                  ? '🧱 Cutaway'
+                  : wallMode === 'low'
+                    ? '📐 Rendah'
+                    : '🏢 Penuh'}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">Pencahayaan</span>
+            <button
+              type="button"
+              onClick={cycleLightingMode}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-medium text-slate-200 hover:bg-slate-800"
+            >
+              {lightingMode === 'auto'
+                ? `🕒 Auto (${effectiveLightingPreset === 'day' ? 'Siang' : effectiveLightingPreset === 'sunset' ? 'Senja' : 'Malam'})`
+                : lightingMode === 'night'
+                  ? '🌙 Malam'
+                  : lightingMode === 'sunset'
+                    ? '🌅 Senja'
+                    : '☀️ Siang'}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">Kualitas GPU</span>
+            <button
+              type="button"
+              onClick={() =>
+                setQualityMode((q) => (q === 'balanced' ? 'ultra' : 'balanced'))
+              }
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-medium text-slate-200 hover:bg-slate-800"
+            >
+              {qualityMode === 'balanced' ? '⚡ Hemat' : '✨ Ultra'}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">Kehidupan Kantor</span>
+            <button
+              type="button"
+              onClick={() => setAmbientEnabled((v) => !v)}
+              className={`rounded-lg border px-2.5 py-1 font-medium transition ${
+                ambientEnabled
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                  : 'border-slate-700 bg-slate-900 text-slate-400'
+              }`}
+            >
+              {ambientEnabled ? '✨ Hidup: ON' : '💤 Hidup: OFF'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Floating Controls Kanan Bawah yang Ringkas & Minimalis */}
       <div className="pointer-events-auto fixed bottom-4 right-4 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-md">
         <button
           type="button"
@@ -587,7 +693,7 @@ export default function Office3DCanvas({
           }`}
           title="Tampilkan seluruh 3 lantai bertingkat sekaligus atau fokus 1 lantai"
         >
-          {buildingMode === 'stacked' ? '🏢 Gedung 3L' : '📍 1 Lantai'}
+          {buildingMode === 'stacked' ? '🏢 3L' : '📍 1L'}
         </button>
 
         <div className="flex items-center gap-0.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5 text-[11px]">
@@ -616,76 +722,34 @@ export default function Office3DCanvas({
 
         <button
           type="button"
-          onClick={cycleWallMode}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
-          title="Ganti gaya dinding 3D (Kaca Transparan / Cutaway / Rendah / Penuh)"
-        >
-          {wallMode === 'glass'
-            ? '🪟 Kaca'
-            : wallMode === 'cutaway'
-              ? '🧱 Cutaway'
-              : wallMode === 'low'
-                ? '📐 Rendah'
-                : '🏢 Penuh'}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAmbientEnabled((v) => !v)}
-          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-            ambientEnabled
-              ? 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-              : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          {ambientEnabled ? '✨ Hidup: ON' : '💤 Hidup: OFF'}
-        </button>
-
-        <button
-          type="button"
           disabled={demoRunning}
           onClick={runZeroTokenDemo3D}
           className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-45"
         >
-          {demoRunning ? '🎬 Demo...' : '🎮 Tes Animasi'}
+          {demoRunning ? '🎬 Demo...' : '🎮 Demo'}
         </button>
 
         <button
           type="button"
-          onClick={cycleLightingPreset}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
-          title="Ganti suasana pencahayaan 3D (Malam / Senja / Siang)"
+          onClick={() => setIsDisplayMenuOpen((v) => !v)}
+          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            isDisplayMenuOpen
+              ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+              : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+          }`}
+          title="Pengaturan Dinding, Pencahayaan, Kualitas GPU & Ambient"
         >
-          {lightingPreset === 'night'
-            ? '🌙 Malam'
-            : lightingPreset === 'sunset'
-              ? '🌅 Senja'
-              : '☀️ Siang'}
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            setQualityMode((q) => (q === 'balanced' ? 'ultra' : 'balanced'))
-          }
-          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-slate-800"
-          title="Mode kualitas GPU laptop (Hemat Baterai/FPS vs Ultra Tajam)"
-        >
-          {qualityMode === 'balanced' ? '⚡ Hemat' : '✨ Ultra'}
+          🎨 Tampilan
         </button>
 
         <button
           type="button"
           onClick={resetCamera}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
-          title="Kembalikan posisi kamera 3D ke sudut awal"
+          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-800"
+          title="Reset posisi kamera"
         >
-          🎯 Reset
+          🎯
         </button>
-
-        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300">
-          3D • Ready
-        </span>
       </div>
     </div>
   );
