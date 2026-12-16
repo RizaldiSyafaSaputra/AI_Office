@@ -22,6 +22,7 @@ import {
 } from '@/features/office-game/config/officeMap.config';
 import { PathfinderSystem } from '@/features/office-game/systems/PathfinderSystem';
 import type { LiveAgentRuntimeState } from '@/hooks/useOfficeRealtime';
+import { Office3DCanopyAndLights } from './Office3DCanopyAndLights';
 import {
   Office3DFloorPlane,
   type CharacterWorldPos,
@@ -441,6 +442,11 @@ export default function Office3DCanvas({
                   demoRunning ? 'IN_PROGRESS' : activeTaskStatus
                 }
                 onStairClick={switchFloor}
+              />
+
+              <Office3DCanopyAndLights
+                floor={floorNum}
+                lightingPreset={lightingPreset}
               />
             </group>
           );
