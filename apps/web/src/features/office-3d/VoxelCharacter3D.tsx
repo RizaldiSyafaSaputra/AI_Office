@@ -9,21 +9,15 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BossInteractionType } from '@/features/office-game/bridge/GameEventBus';
-import type { FloorNumber } from '@/features/office-game/config/npcRoster.config';
+import type { TileCoord } from '@/features/office-game/systems/PathfinderSystem';
 import {
-  FLOOR_FURNITURE,
-  resolveAgentZoneTile,
-  STAIRS_PORTAL_TILE,
-} from '@/features/office-game/config/officeMap.config';
-import { FLOOR_WANDER_SPOTS } from '@/features/office-game/systems/ambientScripts';
-import type {
-  PathfinderSystem,
-  TileCoord,
-} from '@/features/office-game/systems/PathfinderSystem';
-import {
-  tileToWorld,
-  type CharacterWorldPos,
-} from './Office3DFloorPlane';
+  CAMPUS_SEAT_MAP,
+  CAMPUS_WANDER_SPOTS,
+  CampusPathfinder,
+  campusTileToWorld,
+  resolveCampusZoneTile,
+} from './campusMap.config';
+import type { CharacterWorldPos } from './Office3DFloorPlane';
 
 export interface BossReactionPayload {
   action: BossInteractionType;
@@ -33,20 +27,16 @@ export interface BossReactionPayload {
 export interface VoxelCharacter3DProps {
   profile: AgentProfile;
   isCoreAgent: boolean;
-  floor: FloorNumber;
-  homeFloor: FloorNumber;
   initialTile: TileCoord;
-  pathfinder: PathfinderSystem;
+  pathfinder: CampusPathfinder;
   state?: AgentVisualState;
   targetZone?: OfficeZoneTarget;
   bubbleText?: string;
   ambientEnabled: boolean;
   isVisible: boolean;
   isSelected: boolean;
-  floorElevationY?: number;
   characterPositionsRef?: React.MutableRefObject<Map<string, CharacterWorldPos>>;
   bossReaction?: BossReactionPayload | null;
-  onRequestFloorChange?: (agentId: string, toFloor: FloorNumber) => boolean;
   onSelect: (agentId: string) => void;
   onSelectedScreenPos?: (pos: { x: number; y: number } | null) => void;
 }
@@ -354,14 +344,12 @@ function FloatingEmoteParticles3D({ symbol }: { symbol: string }) {
 }
 
 /**
- * Karakter 3D Low-Poly / Voxel dengan Pathfinding A* (EasyStar.js) anti tembus tembok,
- * sinkronisasi zona tugas real-time, ambient wander, serta reaksi interaksi Boss (Phase 6B-3).
+ * Karakter 3D dengan Pathfinding A* (EasyStar.js) Single-Floor Campus (36×22)
+ * melewati pintu kaca otomatis, sinkron zona tugas real-time, ambient wander, & interaksi Boss.
  */
 export function VoxelCharacter3D({
   profile,
   isCoreAgent,
-  floor,
-  homeFloor,
   initialTile,
   pathfinder,
   state = 'IDLE',
@@ -370,10 +358,8 @@ export function VoxelCharacter3D({
   ambientEnabled,
   isVisible,
   isSelected,
-  floorElevationY = 0,
   characterPositionsRef,
   bossReaction,
-  onRequestFloorChange,
   onSelect,
   onSelectedScreenPos,
 }: VoxelCharacter3DProps) {
@@ -405,80 +391,9 @@ export function VoxelCharacter3D({
   );
 
   const [startX, startZ] = useMemo(
-    () => tileToWorld(initialTile.col, initialTile.row),
+    () => campusTileToWorld(initialTile.col, initialTile.row),
     [initialTile.col, initialTile.row],
   );
-
-  // Peta posisi duduk presisi per furnitur agar karakter benar-benar duduk DI ATAS kursi/bangku/sofa/beanbag
-  const seatMap = useMemo(() => {
-    const map = new Map<
-      string,
-      { offsetX: number; offsetZ: number; seatY: number; yaw: number; isDesk: boolean }
-    >();
-    for (const item of FLOOR_FURNITURE[floor]) {
-      if (item.kind === 'desk_monitor' || item.kind === 'meeting_table') {
-        if (item.facing === 'north') {
-          map.set(`${item.col},${item.row - 1}`, {
-            offsetX: 0,
-            offsetZ: 0.12,
-            seatY: -0.03,
-            yaw: 0, // Menghadap layar meja sisi selatan (+Z)
-            isDesk: true,
-          });
-        } else {
-          map.set(`${item.col},${item.row + 1}`, {
-            offsetX: 0,
-            offsetZ: -0.12,
-            seatY: -0.03,
-            yaw: Math.PI, // Menghadap layar/meja (-Z)
-            isDesk: true,
-          });
-        }
-      } else if (item.kind === 'park_bench' || item.kind === 'sofa') {
-        map.set(`${item.col},${item.row + 1}`, {
-          offsetX: 0,
-          offsetZ: -0.94, // Geser tepat ke atas dudukan bangku/sofa
-          seatY: 0.02,
-          yaw: 0, // Duduk menghadap depan (+Z), punggung bersandar di sandaran!
-          isDesk: false,
-        });
-      } else if (item.kind === 'beanbag') {
-        if (item.facing === 'north') {
-          map.set(`${item.col},${item.row - 1}`, {
-            offsetX: 0,
-            offsetZ: 0.96,
-            seatY: -0.02,
-            yaw: Math.PI, // Duduk menghadap mesin Arcade (-Z)
-            isDesk: false,
-          });
-        } else {
-          map.set(`${item.col},${item.row + 1}`, {
-            offsetX: 0,
-            offsetZ: -0.96, // Duduk tepat di atas beanbag
-            seatY: -0.02,
-            yaw: 0,
-            isDesk: false,
-          });
-        }
-      } else if (item.kind === 'cafe_table') {
-        map.set(`${item.col - 1},${item.row}`, {
-          offsetX: 0.32,
-          offsetZ: 0,
-          seatY: 0.0,
-          yaw: Math.PI / 2, // Menghadap meja kafe (+X)
-          isDesk: false,
-        });
-        map.set(`${item.col + 1},${item.row}`, {
-          offsetX: -0.32,
-          offsetZ: 0,
-          seatY: 0.0,
-          yaw: -Math.PI / 2, // Menghadap meja kafe (-X)
-          isDesk: false,
-        });
-      }
-    }
-    return map;
-  }, [floor]);
 
   // Cleanup posisi saat unmount
   useEffect(() => {
@@ -488,15 +403,13 @@ export function VoxelCharacter3D({
     };
   }, [characterPositionsRef, profile.id]);
 
-  // State gerak berbasis antrean jalur A* (tile-by-tile melewati pintu & lintas lantai lewat tangga!)
+  // State gerak berbasis antrean jalur A* lintas 8 ruangan Campus
   const motionRef = useRef({
     x: startX,
     z: startZ,
     currentTile: { ...initialTile },
     pathQueue: [] as TileCoord[],
     pendingThought: undefined as string | undefined,
-    pendingTargetFloor: null as FloorNumber | null,
-    lastFloor: floor,
     isFindingPath: false,
     waitTimer: 1.2 + Math.random() * 3.5,
     isMoving: false,
@@ -504,55 +417,14 @@ export function VoxelCharacter3D({
     elapsed: Math.random() * Math.PI * 2,
     seatOffsetX: 0,
     seatOffsetZ: 0,
-    animatedY: floorElevationY,
   });
 
-  // Jika karakter baru pindah lantai lewat tangga, langsung jalan keluar dari ruang tangga ke spot santai lantai baru!
+  // Saat ada perintah/zona live (misal BRIEFING -> Ruang Rapat, WORKING -> Desk/Server Rack),
+  // langsung cari jalur A* melewati pintu kaca antar ruangan Campus!
   useEffect(() => {
-    const m = motionRef.current;
-    if (m.lastFloor === floor) return;
-    m.lastFloor = floor;
-    m.pendingTargetFloor = null;
-    m.currentTile = { ...STAIRS_PORTAL_TILE };
-    const [sx, sz] = tileToWorld(STAIRS_PORTAL_TILE.col, STAIRS_PORTAL_TILE.row);
-    m.x = sx;
-    m.z = sz;
-    m.pathQueue = [];
-
-    const spots = FLOOR_WANDER_SPOTS[floor];
-    const dest = spots[Math.floor(Math.random() * spots.length)];
-    if (!dest) return;
-
-    let cancelled = false;
-    m.isFindingPath = true;
-    void pathfinder
-      .findTilePath(STAIRS_PORTAL_TILE, dest.tile, floor)
-      .then((path) => {
-        if (cancelled) return;
-        m.isFindingPath = false;
-        if (path.length > 1) {
-          m.pathQueue = path.slice(1);
-          m.pendingThought = dest.thought;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [floor, pathfinder]);
-
-  // Saat ada perintah/zona live (misal BRIEFING -> meeting, WORKING -> desk/server_rack),
-  // langsung cari jalur A* melewati pintu di Lantai 1 (berlaku untuk 4 AI Utama MAUPUN NPC AI Worker seperti Nadia!)
-  useEffect(() => {
-    if (floor !== 1) return;
     if (state === 'IDLE' && !bubbleText) return;
 
-    const destTile = resolveAgentZoneTile(
-      profile.id,
-      targetZone,
-      profile.deskTile,
-      homeFloor,
-    );
+    const destTile = resolveCampusZoneTile(profile.id, targetZone);
     const m = motionRef.current;
     if (
       m.currentTile.col === destTile.col &&
@@ -564,32 +436,18 @@ export function VoxelCharacter3D({
     let cancelled = false;
     m.isFindingPath = true;
     m.pendingThought = undefined;
-    m.pendingTargetFloor = null;
     setAmbientBubble(undefined);
 
-    void pathfinder
-      .findTilePath(m.currentTile, destTile, floor)
-      .then((path) => {
-        if (cancelled) return;
-        m.isFindingPath = false;
-        const steps =
-          path.length > 1 ? path.slice(1) : path.length === 1 ? path : [];
-        m.pathQueue = steps;
-      });
+    void pathfinder.findTilePath(m.currentTile, destTile).then((path) => {
+      if (cancelled) return;
+      m.isFindingPath = false;
+      m.pathQueue = path;
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [
-    profile.id,
-    profile.deskTile,
-    homeFloor,
-    floor,
-    state,
-    targetZone,
-    bubbleText,
-    pathfinder,
-  ]);
+  }, [profile.id, state, targetZone, bubbleText, pathfinder]);
 
   // Reaksi saat Boss menekan tombol Puji / Kopi / Sapa / Tegur + Partikel 3D
   useEffect(() => {
@@ -640,19 +498,17 @@ export function VoxelCharacter3D({
     m.elapsed += dt;
     const t = m.elapsed;
 
-    m.animatedY = floorElevationY;
-
     // 1. Ikuti antrean jalur A* (tile demi tile melewati pintu & memutari meja)
     if (m.pathQueue.length > 0) {
       const nextTile = m.pathQueue[0]!;
-      const [tx, tz] = tileToWorld(nextTile.col, nextTile.row);
+      const [tx, tz] = campusTileToWorld(nextTile.col, nextTile.row);
       const dx = tx - m.x;
       const dz = tz - m.z;
       const dist = Math.hypot(dx, dz);
 
       if (dist > 0.06) {
         m.isMoving = true;
-        const speed = state === 'IDLE' ? 2.1 : 2.9;
+        const speed = state === 'IDLE' ? 2.15 : 3.0;
         const step = Math.min(dist, speed * dt);
         m.x += (dx / dist) * step;
         m.z += (dz / dist) * step;
@@ -670,111 +526,54 @@ export function VoxelCharacter3D({
 
         if (m.pathQueue.length === 0) {
           m.isMoving = false;
-          // Jika karakter baru sampai di tangga untuk pindah lantai:
-          if (m.pendingTargetFloor !== null && onRequestFloorChange) {
-            const targetFl = m.pendingTargetFloor;
-            m.pendingTargetFloor = null;
-            const moved = onRequestFloorChange(profile.id, targetFl);
-            if (!moved) {
-              setAmbientBubble(undefined);
-              m.waitTimer = 3.5;
-            }
-          } else {
-            if (m.pendingThought) {
-              setAmbientBubble(`💭 ${m.pendingThought}`);
-              m.pendingThought = undefined;
-            }
-            m.waitTimer = 5.0 + Math.random() * 4.5;
+          if (m.pendingThought) {
+            setAmbientBubble(`💭 ${m.pendingThought}`);
+            m.pendingThought = undefined;
           }
+          m.waitTimer = 5.0 + Math.random() * 5.0;
         }
       }
     } else {
       m.isMoving = false;
 
-      // 2. Jika IDLE & Ambient aktif: pilih naik/turun tangga antar lantai (termasuk ke L3 Rooftop!) atau jalan santai di lantai ini
+      // 2. Jika IDLE & Ambient aktif: jalan santai lintas 8 ruangan Campus
       if (ambientEnabled && state === 'IDLE' && !m.isFindingPath) {
         m.waitTimer -= dt;
         if (m.waitTimer <= 0) {
-          const wantCrossFloor =
-            Boolean(onRequestFloorChange) && Math.random() < 0.38;
-
-          if (wantCrossFloor) {
-            const nextFloor: FloorNumber =
-              floor === 3
-                ? Math.random() < 0.78
-                  ? homeFloor
-                  : homeFloor === 1
-                    ? 2
-                    : 1
-                : Math.random() < 0.78
-                  ? 3
-                  : floor === 1
-                    ? 2
-                    : 1;
-
-            if (nextFloor !== floor) {
-              m.isFindingPath = true;
-              const travelMsg =
-                nextFloor === 3
-                  ? 'Naik ke Rooftop Chill 🌿'
-                  : nextFloor > floor
-                    ? `Naik tangga ke L${nextFloor} ⬆️`
-                    : `Turun tangga ke L${nextFloor} ⬇️`;
-              setAmbientBubble(travelMsg);
-
-              void pathfinder
-                .findTilePath(m.currentTile, STAIRS_PORTAL_TILE, floor)
-                .then((path) => {
-                  m.isFindingPath = false;
-                  if (path.length > 1) {
-                    m.pathQueue = path.slice(1);
-                    m.pendingTargetFloor = nextFloor;
-                  } else if (
-                    m.currentTile.col === STAIRS_PORTAL_TILE.col &&
-                    m.currentTile.row === STAIRS_PORTAL_TILE.row &&
-                    onRequestFloorChange
-                  ) {
-                    onRequestFloorChange(profile.id, nextFloor);
-                  } else {
-                    m.waitTimer = 3.0;
-                  }
-                });
-            } else {
-              m.waitTimer = 3.0;
-            }
+          const chosen =
+            CAMPUS_WANDER_SPOTS[
+              Math.floor(Math.random() * CAMPUS_WANDER_SPOTS.length)
+            ];
+          if (chosen) {
+            m.isFindingPath = true;
+            setAmbientBubble(undefined);
+            void pathfinder
+              .findTilePath(m.currentTile, chosen.tile)
+              .then((path) => {
+                m.isFindingPath = false;
+                if (path.length > 0) {
+                  m.pathQueue = path;
+                  m.pendingThought = chosen.thought;
+                } else {
+                  m.waitTimer = 3.0;
+                }
+              });
           } else {
-            const spots = FLOOR_WANDER_SPOTS[floor];
-            const chosen = spots[Math.floor(Math.random() * spots.length)];
-            if (chosen) {
-              m.isFindingPath = true;
-              setAmbientBubble(undefined);
-              void pathfinder
-                .findTilePath(m.currentTile, chosen.tile, floor)
-                .then((path) => {
-                  m.isFindingPath = false;
-                  if (path.length > 1) {
-                    m.pathQueue = path.slice(1);
-                    m.pendingThought = chosen.thought;
-                  } else {
-                    m.waitTimer = 3.0;
-                  }
-                });
-            } else {
-              m.waitTimer = 4.0;
-            }
+            m.waitTimer = 4.0;
           }
         }
       }
     }
 
     const activeSeat = !m.isMoving
-      ? (seatMap.get(`${m.currentTile.col},${m.currentTile.row}`) ?? null)
+      ? (CAMPUS_SEAT_MAP.get(`${m.currentTile.col},${m.currentTile.row}`) ??
+        null)
       : null;
     const isAtSeat =
       activeSeat !== null ||
       (!m.isMoving && (state === 'WORKING' || state === 'BRIEFING'));
 
-    // Geser halus ke atas dudukan kursi/bangku/sofa/beanbag dan hadapkan sesuai arah kursi
+    // Geser halus ke atas dudukan kursi/sofa/beanbag & hadapkan sesuai arah kursi
     const targetSeatX = activeSeat?.offsetX ?? 0;
     const targetSeatZ = activeSeat?.offsetZ ?? 0;
     m.seatOffsetX += (targetSeatX - m.seatOffsetX) * Math.min(1, dt * 8);
@@ -794,7 +593,7 @@ export function VoxelCharacter3D({
     // Laporkan posisi live ke characterPositionsRef agar Pintu Kaca otomatis buka-tutup
     if (characterPositionsRef) {
       characterPositionsRef.current.set(profile.id, {
-        floor,
+        floor: 1,
         x: renderX,
         z: renderZ,
       });
@@ -803,7 +602,7 @@ export function VoxelCharacter3D({
     if (rootRef.current) {
       const jitterX =
         reactionMood === 'nervous' ? Math.sin(t * 42) * 0.04 : 0;
-      rootRef.current.position.set(renderX + jitterX, m.animatedY, renderZ);
+      rootRef.current.position.set(renderX + jitterX, 0, renderZ);
       rootRef.current.rotation.y = m.yaw;
     }
 
@@ -863,9 +662,9 @@ export function VoxelCharacter3D({
       bodyRef.current.position.y = bob;
     }
 
-    // 4. Proyeksikan posisi kepala ke koordinat layar 2D (memperhitungkan elevasi vertikal live)
+    // 4. Proyeksikan posisi kepala ke koordinat layar 2D
     if (isSelected && onSelectedScreenPos) {
-      projVec.set(renderX, m.animatedY + 1.95, renderZ);
+      projVec.set(renderX, 1.95, renderZ);
       projVec.project(camera);
       const sx = (projVec.x * 0.5 + 0.5) * size.width;
       const sy = (-projVec.y * 0.5 + 0.5) * size.height;
@@ -903,8 +702,8 @@ export function VoxelCharacter3D({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Bayangan lembut & cincin lantai indikator */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+      {/* Bayangan lembut & cincin lantai indikator (di atas tinggi karpet) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 0]}>
         <ringGeometry args={[0.26, isSelected || hovered ? 0.44 : 0.36, 20]} />
         <meshBasicMaterial
           color={ringColor}
@@ -912,7 +711,7 @@ export function VoxelCharacter3D({
           opacity={isSelected || hovered ? 0.95 : isCoreAgent ? 0.72 : 0.42}
         />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.028, 0]}>
         <circleGeometry args={[0.27, 16]} />
         <meshBasicMaterial color="#020617" transparent opacity={0.45} />
       </mesh>
