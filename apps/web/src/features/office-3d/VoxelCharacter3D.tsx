@@ -18,6 +18,7 @@ import {
   resolveCampusZoneTile,
 } from './campusMap.config';
 import type { CharacterWorldPos } from './Office3DFloorPlane';
+import { CampusOccupancyManager } from './CampusOccupancyManager';
 import { SimsCharacterMesh, type SimsRigRefs } from './SimsCharacterMesh';
 
 export interface BossReactionPayload {
@@ -30,6 +31,7 @@ export interface VoxelCharacter3DProps {
   isCoreAgent: boolean;
   initialTile: TileCoord;
   pathfinder: CampusPathfinder;
+  occupancy: CampusOccupancyManager;
   state?: AgentVisualState;
   targetZone?: OfficeZoneTarget;
   bubbleText?: string;
@@ -206,6 +208,7 @@ export function VoxelCharacter3D({
   isCoreAgent,
   initialTile,
   pathfinder,
+  occupancy,
   state = 'IDLE',
   targetZone = 'lounge',
   bubbleText,
@@ -267,13 +270,15 @@ export function VoxelCharacter3D({
     [initialTile.col, initialTile.row],
   );
 
-  // Cleanup posisi saat unmount
+  // Registrasi okupansi awal & cleanup posisi saat unmount
   useEffect(() => {
+    occupancy.reserveTile(profile.id, initialTile, 'wander');
     const posMap = characterPositionsRef?.current;
     return () => {
+      occupancy.releaseAgent(profile.id);
       posMap?.delete(profile.id);
     };
-  }, [characterPositionsRef, profile.id]);
+  }, [occupancy, characterPositionsRef, profile.id, initialTile]);
 
   // State gerak berbasis antrean jalur A* lintas 8 ruangan Campus
   const motionRef = useRef({
@@ -289,14 +294,21 @@ export function VoxelCharacter3D({
     elapsed: Math.random() * Math.PI * 2,
     seatOffsetX: 0,
     seatOffsetZ: 0,
+    sepX: 0,
+    sepZ: 0,
   });
 
   // Saat ada perintah/zona live (misal BRIEFING -> Ruang Rapat, WORKING -> Desk/Server Rack),
-  // langsung cari jalur A* melewati pintu kaca antar ruangan Campus!
+  // pesan ubin tujuan (prioritas tugas) & cari jalur A* melewati pintu kaca antar ruangan!
   useEffect(() => {
     if (state === 'IDLE' && !bubbleText) return;
 
-    const destTile = resolveCampusZoneTile(profile.id, targetZone);
+    const desiredTile = resolveCampusZoneTile(profile.id, targetZone);
+    const destTile = occupancy.findNearestFreeTile(
+      profile.id,
+      desiredTile,
+      'task',
+    );
     const m = motionRef.current;
     if (
       m.currentTile.col === destTile.col &&
@@ -319,7 +331,7 @@ export function VoxelCharacter3D({
     return () => {
       cancelled = true;
     };
-  }, [profile.id, state, targetZone, bubbleText, pathfinder]);
+  }, [profile.id, state, targetZone, bubbleText, pathfinder, occupancy]);
 
   // Reaksi saat Boss menekan tombol Puji / Kopi / Sapa / Tegur + Partikel 3D
   useEffect(() => {
@@ -370,6 +382,9 @@ export function VoxelCharacter3D({
     m.elapsed += dt;
     const t = m.elapsed;
 
+    let vx = 0;
+    let vz = 0;
+
     // 1. Ikuti antrean jalur A* (tile demi tile melewati pintu & memutari meja)
     if (m.pathQueue.length > 0) {
       const nextTile = m.pathQueue[0]!;
@@ -382,6 +397,8 @@ export function VoxelCharacter3D({
         m.isMoving = true;
         const speed = state === 'IDLE' ? 2.15 : 3.0;
         const step = Math.min(dist, speed * dt);
+        vx = (dx / dist) * speed;
+        vz = (dz / dist) * speed;
         m.x += (dx / dist) * step;
         m.z += (dz / dist) * step;
 
@@ -408,14 +425,18 @@ export function VoxelCharacter3D({
     } else {
       m.isMoving = false;
 
-      // 2. Jika IDLE & Ambient aktif: jalan santai lintas 8 ruangan Campus
+      // 2. Jika IDLE & Ambient aktif: segera mengalah jika kursi dipesan tugas, atau jalan ke spot bebas
       if (ambientEnabled && state === 'IDLE' && !m.isFindingPath) {
+        if (occupancy.isEvicted(profile.id, m.currentTile)) {
+          m.waitTimer = Math.min(m.waitTimer, 0.15);
+        }
         m.waitTimer -= dt;
         if (m.waitTimer <= 0) {
-          const chosen =
-            CAMPUS_WANDER_SPOTS[
-              Math.floor(Math.random() * CAMPUS_WANDER_SPOTS.length)
-            ];
+          const chosen = occupancy.pickFreeWanderSpot(
+            profile.id,
+            CAMPUS_WANDER_SPOTS,
+            m.currentTile,
+          );
           if (chosen) {
             m.isFindingPath = true;
             setAmbientBubble(undefined);
@@ -451,16 +472,58 @@ export function VoxelCharacter3D({
     m.seatOffsetX += (targetSeatX - m.seatOffsetX) * Math.min(1, dt * 8);
     m.seatOffsetZ += (targetSeatZ - m.seatOffsetZ) * Math.min(1, dt * 8);
 
+    const baseX = m.x + m.seatOffsetX;
+    const baseZ = m.z + m.seatOffsetZ;
+
+    // 2b. Anti-Tabrakan & Pemisahan Jarak Personal (bebas tumpang-tindih & aman dari dinding)
+    const { sepX, sepZ } = occupancy.computeSafeSeparationOffset(
+      profile.id,
+      baseX,
+      baseZ,
+      m.sepX,
+      m.sepZ,
+      vx,
+      vz,
+      m.isMoving,
+      isAtSeat,
+      dt,
+    );
+    m.sepX = sepX;
+    m.sepZ = sepZ;
+
+    const renderX = baseX + m.sepX;
+    const renderZ = baseZ + m.sepZ;
+
     if (isAtSeat) {
       const targetYaw = activeSeat ? activeSeat.yaw : Math.PI;
       let diff = targetYaw - m.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       m.yaw += diff * Math.min(1, dt * 8);
+    } else if (!m.isMoving && state === 'IDLE') {
+      // Berdiri santai menghadap rekan terdekat saat berinteraksi / mengobrol
+      const peerYaw = occupancy.findNearbyChatPeerYaw(
+        profile.id,
+        renderX,
+        renderZ,
+      );
+      if (peerYaw !== null) {
+        let diff = peerYaw - m.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        m.yaw += diff * Math.min(1, dt * 4.5);
+      }
     }
 
-    const renderX = m.x + m.seatOffsetX;
-    const renderZ = m.z + m.seatOffsetZ;
+    occupancy.updateLivePose(profile.id, {
+      x: renderX,
+      z: renderZ,
+      vx,
+      vz,
+      isMoving: m.isMoving,
+      isSeated: isAtSeat,
+      isIdle: state === 'IDLE',
+    });
 
     // Laporkan posisi live ke characterPositionsRef agar Pintu Kaca otomatis buka-tutup
     if (characterPositionsRef) {

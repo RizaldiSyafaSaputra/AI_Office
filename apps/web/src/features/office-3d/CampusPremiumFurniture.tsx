@@ -75,19 +75,19 @@ function WorkstationMesh({ facing }: { facing?: CampusFacing }) {
   const rotY = facing === 'north' ? Math.PI : 0;
   return (
     <group rotation={[0, rotY, 0]}>
-      {/* Daun meja walnut gelap */}
-      <RoundedBox args={[1.65, 0.07, 0.82]} radius={0.025} position={[0, 0.72, 0]} castShadow receiveShadow>
+      {/* Daun meja walnut gelap ramping (1.42 agar bersih di pulau kerja) */}
+      <RoundedBox args={[1.42, 0.07, 0.82]} radius={0.025} position={[0, 0.72, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#4a2e1f" roughness={0.42} metalness={0.08} />
       </RoundedBox>
       {/* Kaki besi hitam ramping */}
-      {[-0.72, 0.72].map((lx, i) => (
+      {[-0.64, 0.64].map((lx, i) => (
         <mesh key={i} position={[lx, 0.36, 0]} castShadow>
           <boxGeometry args={[0.06, 0.72, 0.72]} />
           <meshStandardMaterial color="#18181b" metalness={0.65} roughness={0.35} />
         </mesh>
       ))}
       {/* Sekat akustik rendah */}
-      <RoundedBox args={[1.62, 0.44, 0.05]} radius={0.02} position={[0, 0.94, -0.37]} castShadow>
+      <RoundedBox args={[1.42, 0.44, 0.05]} radius={0.02} position={[0, 0.94, -0.37]} castShadow>
         <meshStandardMaterial color="#334155" roughness={0.85} />
       </RoundedBox>
       {/* Monitor ultrawide menyala */}
@@ -493,6 +493,21 @@ function CampusFurnitureItemMesh({
     <group position={[x, 0, z]}>
       {item.kind === 'workstation' ? (
         <WorkstationMesh facing={item.facing} />
+      ) : null}
+
+      {item.kind === 'desk_pedestal' ? (
+        <group rotation={[0, item.facing === 'north' ? Math.PI : 0, 0]}>
+          {/* Kabinet laci penghubung pulau meja + sekat akustik penyambung */}
+          <RoundedBox args={[0.62, 0.68, 0.66]} radius={0.025} position={[0, 0.36, 0.03]} castShadow receiveShadow>
+            <meshStandardMaterial color="#3b2317" roughness={0.48} />
+          </RoundedBox>
+          <RoundedBox args={[0.72, 0.07, 0.82]} radius={0.02} position={[0, 0.72, 0]} castShadow receiveShadow>
+            <meshStandardMaterial color="#4a2e1f" roughness={0.42} />
+          </RoundedBox>
+          <RoundedBox args={[0.72, 0.44, 0.05]} radius={0.02} position={[0, 0.94, -0.37]} castShadow>
+            <meshStandardMaterial color="#334155" roughness={0.85} />
+          </RoundedBox>
+        </group>
       ) : null}
 
       {item.kind === 'exec_desk' ? (

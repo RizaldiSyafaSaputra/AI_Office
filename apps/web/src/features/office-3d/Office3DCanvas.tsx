@@ -17,6 +17,7 @@ import {
   CampusFloorAndWalls,
   type CampusWallMode,
 } from './CampusFloorAndWalls';
+import { CampusOccupancyManager } from './CampusOccupancyManager';
 import {
   CAMPUS_CAMERA_PRESETS,
   CAMPUS_RESIDENT_IDS,
@@ -127,8 +128,9 @@ export default function Office3DCanvas({
     new Map(),
   );
 
-  // Pathfinder tunggal untuk seluruh 8 ruangan Campus (36×22)
+  // Pathfinder & Occupancy Manager tunggal untuk seluruh 8 ruangan Campus (36×22)
   const pathfinder = useMemo(() => new CampusPathfinder(), []);
+  const occupancy = useMemo(() => new CampusOccupancyManager(), []);
 
   useEffect(() => {
     if (lightingMode !== 'auto') return;
@@ -402,6 +404,7 @@ export default function Office3DCanvas({
               isCoreAgent={isCore}
               initialTile={initialTile}
               pathfinder={pathfinder}
+              occupancy={occupancy}
               state={live?.state ?? 'IDLE'}
               targetZone={live?.zone ?? 'lounge'}
               bubbleText={live?.bubbleText}

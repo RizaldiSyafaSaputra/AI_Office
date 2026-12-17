@@ -30,6 +30,7 @@ export type CampusFurnitureKind =
   | 'pool_table'
   | 'exec_desk'
   | 'workstation'
+  | 'desk_pedestal'
   | 'security_console'
   | 'conference_table'
   | 'server_cabinet'
@@ -463,18 +464,25 @@ export const CAMPUS_FURNITURE: readonly CampusFurnitureItem[] = [
   { id: 'plant-hub-2', kind: 'indoor_plant', col: 20, row: 19, solid: true },
 
   // === 8. RUANG SOFTWARE ENGINEERING HALL (col 22..34, row 10..20) ===
-  // Pulau Meja 1 — Baris Utara (Kursi di row 12)
+  // Pulau Meja 1 — Baris Utara (Kursi di row 12; celah tengah diisi kabinet konektor solid)
   { id: 'ws-rian', kind: 'workstation', col: 24, row: 13, facing: 'north', solid: true },
+  { id: 'ped-i1-n1', kind: 'desk_pedestal', col: 25, row: 13, facing: 'north', solid: true },
   { id: 'ws-fira', kind: 'workstation', col: 26, row: 13, facing: 'north', solid: true },
+  { id: 'ped-i1-n2', kind: 'desk_pedestal', col: 27, row: 13, facing: 'north', solid: true },
   { id: 'ws-bima', kind: 'workstation', col: 28, row: 13, facing: 'north', solid: true },
   // Pulau Meja 1 — Baris Selatan (Kursi di row 15)
   { id: 'ws-nadia', kind: 'workstation', col: 24, row: 14, facing: 'south', solid: true },
+  { id: 'ped-i1-s1', kind: 'desk_pedestal', col: 25, row: 14, facing: 'south', solid: true },
   { id: 'ws-dika', kind: 'workstation', col: 26, row: 14, facing: 'south', solid: true },
+  { id: 'ped-i1-s2', kind: 'desk_pedestal', col: 27, row: 14, facing: 'south', solid: true },
   { id: 'ws-lina', kind: 'workstation', col: 28, row: 14, facing: 'south', solid: true },
   // Pulau Meja 2 — Baris Utara (Kursi di row 17)
   { id: 'ws-sari', kind: 'workstation', col: 24, row: 18, facing: 'north', solid: true },
+  { id: 'ped-i2-n1', kind: 'desk_pedestal', col: 25, row: 18, facing: 'north', solid: true },
   { id: 'ws-tomi', kind: 'workstation', col: 26, row: 18, facing: 'north', solid: true },
+  { id: 'ped-i2-n2', kind: 'desk_pedestal', col: 27, row: 18, facing: 'north', solid: true },
   { id: 'ws-kiki', kind: 'workstation', col: 28, row: 18, facing: 'north', solid: true },
+  { id: 'ped-i2-n3', kind: 'desk_pedestal', col: 29, row: 18, facing: 'north', solid: true },
   { id: 'ws-fajar', kind: 'workstation', col: 30, row: 18, facing: 'north', solid: true },
 
   // Aksen Ruang Engineering
@@ -766,31 +774,57 @@ export function resolveCampusZoneTile(
   return { col: 16, row: 15 };
 }
 
-/** Spot jalan-jalan santai lintas seluruh 8 ruangan Campus */
+/** Spot jalan-jalan & duduk merata di SELURUH meja kerja, kursi rapat, & zona santai 8 ruangan */
 export const CAMPUS_WANDER_SPOTS: readonly CampusWanderSpot[] = [
+  // Ruang Tengah Sosial & Game Hub
   { tile: { col: 13, row: 12 }, thought: 'Main billiard sebentar biar fresh 🎱' },
   { tile: { col: 16, row: 12 }, thought: 'Siapa berani tanding 8-ball? 🎱' },
   { tile: { col: 17, row: 15 }, thought: 'Bidik sudut kanan dulu... 🎯' },
   { tile: { col: 14, row: 18 }, thought: 'Rebahan di sofa Ruang Tengah ✨' },
   { tile: { col: 15, row: 18 }, thought: 'Diskusi ide fitur sambil santai 💡' },
-  { tile: { col: 18, row: 18 }, thought: 'Baca catatan sprint sebentar 📖' },
+  { tile: { col: 18, row: 18 }, thought: 'Baca catatan sprint di armchair 📖' },
   { tile: { col: 18, row: 11 }, thought: 'Duduk santai di beanbag dulu 🛋️' },
-  { tile: { col: 13, row: 14 }, thought: 'Recharge energi sebentar ⚡' },
+  { tile: { col: 13, row: 14 }, thought: 'Recharge energi di beanbag ⚡' },
+  // Ruang Pantry & Cafe
   { tile: { col: 4, row: 12 }, thought: 'Seduh espresso hangat dulu ☕' },
   { tile: { col: 6, row: 12 }, thought: 'Ambil air mineral di Pantry 💧' },
   { tile: { col: 4, row: 10 }, thought: 'Ngemil snack sore di Pantry 🍪' },
-  { tile: { col: 5, row: 16 }, thought: 'Cek jadwal tamu & briefing 📋' },
-  { tile: { col: 3, row: 19 }, thought: 'Menunggu tamu di Lobby utama 🛎️' },
+  { tile: { col: 8, row: 11 }, thought: 'Cek stok kopi & logistik Pantry 📦' },
+  // Lobby & Reception
+  { tile: { col: 5, row: 16 }, thought: 'Cek jadwal tamu di resepsionis 📋' },
+  { tile: { col: 3, row: 19 }, thought: 'Menunggu tamu di kursi Lobby 🛎️' },
   { tile: { col: 7, row: 19 }, thought: 'Suasana Lobby AGENT OFFICE adem ✨' },
-  { tile: { col: 5, row: 3 }, thought: 'Review agenda di Ruang Rapat 📝' },
+  // Ruang Rapat (seluruh 10 kursi meja konferensi!)
+  { tile: { col: 3, row: 4 }, thought: 'Review arsitektur di kursi pimpinan 📝' },
+  { tile: { col: 4, row: 3 }, thought: 'Catat poin penting rapat 📌' },
+  { tile: { col: 5, row: 3 }, thought: 'Pantau slide presentasi layar besar 📊' },
+  { tile: { col: 6, row: 3 }, thought: 'Diskusi sprint backlog bersama tim 🧠' },
+  { tile: { col: 7, row: 3 }, thought: 'Siapkan notulensi desain sistem ✍️' },
+  { tile: { col: 4, row: 5 }, thought: 'Evaluasi UX fitur terbaru 🎨' },
+  { tile: { col: 5, row: 5 }, thought: 'Sinkron timeline rilis aplikasi 🗓️' },
+  { tile: { col: 6, row: 5 }, thought: 'Review rencana test integrasi 🧪' },
   { tile: { col: 7, row: 5 }, thought: 'Cek papan tulis arsitektur 🧠' },
-  { tile: { col: 13, row: 4 }, thought: 'Koordinasi strategi bareng Aria 👔' },
+  { tile: { col: 8, row: 4 }, thought: 'Presentasi progres mingguan 🚀' },
+  // Ruang CEO / Manager
+  { tile: { col: 15, row: 2 }, thought: 'Review OKR di meja eksekutif CEO 👔' },
+  { tile: { col: 13, row: 4 }, thought: 'Koordinasi strategi bareng Aria 🤝' },
+  { tile: { col: 17, row: 4 }, thought: 'Laporan performa kuartal ini 📈' },
+  // Ruang Security & Server
   { tile: { col: 23, row: 4 }, thought: 'Pantau kamera CCTV & firewall 🛡️' },
-  { tile: { col: 29, row: 3 }, thought: 'Cek suhu & status rak server 🗄️' },
+  { tile: { col: 29, row: 3 }, thought: 'Cek suhu & status rak server 1 🗄️' },
   { tile: { col: 31, row: 4 }, thought: 'Latensi 9Router Proxy aman 0ms ⚡' },
-  { tile: { col: 24, row: 12 }, thought: 'Rapikan struktur kode di Hall 💻' },
-  { tile: { col: 26, row: 15 }, thought: 'Cek komponen UI & animasi 3D 🎨' },
-  { tile: { col: 28, row: 17 }, thought: 'Pantau pipeline build hari ini ✅' },
+  { tile: { col: 33, row: 3 }, thought: 'Audit kesehatan node database 🔒' },
+  // Ruang Software Engineering Hall (SELURUH 10 kursi workstation terpakai!)
+  { tile: { col: 24, row: 12 }, thought: 'Riset dokumentasi SDK terbaru 📚' },
+  { tile: { col: 26, row: 12 }, thought: 'Polish komponen UI & animasi 🎨' },
+  { tile: { col: 28, row: 12 }, thought: 'Refactor endpoint API & tipe data ⚙️' },
+  { tile: { col: 24, row: 15 }, thought: 'Jalankan unit test & QA check 🧪' },
+  { tile: { col: 26, row: 15 }, thought: 'Pantau container & CI pipeline 🐳' },
+  { tile: { col: 28, row: 15 }, thought: 'Optimasi query indeks database 🗄️' },
+  { tile: { col: 24, row: 17 }, thought: 'Tes responsif tampilan mobile 📱' },
+  { tile: { col: 26, row: 17 }, thought: 'Debugging integrasi fullstack ⚡' },
+  { tile: { col: 28, row: 17 }, thought: 'Rapikan token warna & tipografi ✨' },
+  { tile: { col: 30, row: 17 }, thought: 'Analisis log & metrik performa 📊' },
   { tile: { col: 32, row: 14 }, thought: 'Lihat KPI Sprint di layar besar 📊' },
 ];
 
@@ -841,14 +875,39 @@ export function buildCampusCollisionGrid(): number[][] {
   return collision;
 }
 
-/** A* Pathfinder tunggal lintas seluruh 8 ruangan Campus */
+/**
+ * Bangun grid pathfinding 36×22 berbobot biaya:
+ * 0 = lorong bebas (cost 1), 1 = tembok/kaca/furnitur solid (blocked),
+ * 2 = ubin kursi (cost 14, agar karakter memutari lewat lorong dan hanya masuk kursi saat duduk).
+ */
+export function buildCampusPathfindingGrid(): number[][] {
+  const grid = buildCampusCollisionGrid();
+  for (const key of CAMPUS_SEAT_MAP.keys()) {
+    const [cStr, rStr] = key.split(',');
+    const col = Number(cStr);
+    const row = Number(rStr);
+    const rowArr = grid[row];
+    if (rowArr && rowArr[col] === 0) {
+      rowArr[col] = 2;
+    }
+  }
+  return grid;
+}
+
+type WeightedEasyStar = InstanceType<typeof EasyStar.js> & {
+  setTileCost?: (tileType: number, cost: number) => void;
+};
+
+/** A* Pathfinder tunggal lintas seluruh 8 ruangan Campus (hindari menerobos deretan kursi) */
 export class CampusPathfinder {
-  private readonly easystar: InstanceType<typeof EasyStar.js>;
+  private readonly easystar: WeightedEasyStar;
 
   constructor() {
-    this.easystar = new EasyStar.js();
-    this.easystar.setGrid(buildCampusCollisionGrid());
-    this.easystar.setAcceptableTiles([0]);
+    this.easystar = new EasyStar.js() as WeightedEasyStar;
+    this.easystar.setGrid(buildCampusPathfindingGrid());
+    this.easystar.setAcceptableTiles([0, 2]);
+    this.easystar.setTileCost?.(0, 1);
+    this.easystar.setTileCost?.(2, 14);
     this.easystar.disableDiagonals();
   }
 
