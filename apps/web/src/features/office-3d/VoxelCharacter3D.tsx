@@ -443,13 +443,23 @@ export function VoxelCharacter3D({
           isDesk: false,
         });
       } else if (item.kind === 'beanbag') {
-        map.set(`${item.col},${item.row + 1}`, {
-          offsetX: 0,
-          offsetZ: -0.96, // Duduk tepat di atas beanbag
-          seatY: -0.02,
-          yaw: 0,
-          isDesk: false,
-        });
+        if (item.facing === 'north') {
+          map.set(`${item.col},${item.row - 1}`, {
+            offsetX: 0,
+            offsetZ: 0.96,
+            seatY: -0.02,
+            yaw: Math.PI, // Duduk menghadap mesin Arcade (-Z)
+            isDesk: false,
+          });
+        } else {
+          map.set(`${item.col},${item.row + 1}`, {
+            offsetX: 0,
+            offsetZ: -0.96, // Duduk tepat di atas beanbag
+            seatY: -0.02,
+            yaw: 0,
+            isDesk: false,
+          });
+        }
       } else if (item.kind === 'cafe_table') {
         map.set(`${item.col - 1},${item.row}`, {
           offsetX: 0.32,

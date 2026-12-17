@@ -45,8 +45,8 @@ export interface FurniturePlacement {
   col: number;
   row: number;
   solid: boolean;
-  /** Opsional: 'north' memutar meja 180° agar saling berhadapan (back-to-back workstation island) */
-  facing?: 'south' | 'north';
+  /** Opsional: arah hadap eksplisit ('south'=+Z, 'north'=-Z, 'east'=+X, 'west'=-X) */
+  facing?: 'south' | 'north' | 'east' | 'west';
 }
 
 export interface RoomLabelSpec {
@@ -212,8 +212,7 @@ function buildRooftopFloorGrid(): FloorTileKind[][] {
 export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]> = {
   1: [
     // === LOUNGE COZY (Kiri Atas) ===
-    { kind: 'rug', col: 3, row: 3, solid: false },
-    { kind: 'rug', col: 4, row: 3, solid: false },
+    { kind: 'rug', col: 2.5, row: 3, solid: false },
     { kind: 'sofa', col: 2, row: 2, solid: true },
     { kind: 'sofa', col: 3, row: 2, solid: true },
     { kind: 'floor_lamp', col: 1, row: 2, solid: true },
@@ -224,8 +223,7 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'plant', col: 7, row: 5, solid: true },
 
     // === MEETING ROOM KACA (Tengah Atas) ===
-    { kind: 'rug', col: 12, row: 3, solid: false },
-    { kind: 'rug', col: 13, row: 3, solid: false },
+    { kind: 'rug', col: 12.5, row: 3, solid: false },
     { kind: 'whiteboard', col: 11, row: 1, solid: true },
     { kind: 'tv_screen', col: 13, row: 1, solid: true },
     { kind: 'whiteboard', col: 15, row: 1, solid: true },
@@ -317,8 +315,8 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'desk_monitor', col: 18, row: 2, solid: true },
     { kind: 'desk_monitor', col: 19, row: 2, solid: true },
     { kind: 'desk_monitor', col: 20, row: 2, solid: true },
-    { kind: 'server_rack', col: 23, row: 1, solid: true },
-    { kind: 'server_rack', col: 23, row: 2, solid: true },
+    { kind: 'server_rack', col: 23, row: 1, solid: true, facing: 'west' },
+    { kind: 'server_rack', col: 23, row: 2, solid: true, facing: 'west' },
 
     // === TANGGA NAIK & TURUN ===
     { kind: 'stairs_up', col: 25, row: 2, solid: true },
@@ -358,11 +356,11 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'desk_monitor', col: 19, row: 11, solid: true },
     { kind: 'bookshelf', col: 20, row: 14, solid: true },
 
-    // Mini Pantry Cozy (Kanan Bawah)
-    { kind: 'bar_counter', col: 23, row: 10, solid: true },
-    { kind: 'bar_counter', col: 24, row: 10, solid: true },
-    { kind: 'coffee_machine', col: 25, row: 10, solid: true },
-    { kind: 'water_cooler', col: 26, row: 10, solid: true },
+    // Mini Pantry Cozy (Kanan Bawah — sejajar rapi menghadap ke depan +Z)
+    { kind: 'bar_counter', col: 23, row: 10, solid: true, facing: 'south' },
+    { kind: 'bar_counter', col: 24, row: 10, solid: true, facing: 'south' },
+    { kind: 'coffee_machine', col: 25, row: 10, solid: true, facing: 'south' },
+    { kind: 'water_cooler', col: 26, row: 10, solid: true, facing: 'south' },
     { kind: 'cafe_table', col: 24, row: 13, solid: true },
     { kind: 'plant', col: 26, row: 14, solid: true },
   ],
@@ -385,8 +383,8 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'arcade_machine', col: 19, row: 1, solid: true },
     { kind: 'arcade_machine', col: 21, row: 1, solid: true },
     { kind: 'tv_screen', col: 23, row: 1, solid: true },
-    { kind: 'beanbag', col: 16, row: 4, solid: true },
-    { kind: 'beanbag', col: 20, row: 4, solid: true },
+    { kind: 'beanbag', col: 16, row: 4, solid: true, facing: 'north' },
+    { kind: 'beanbag', col: 20, row: 4, solid: true, facing: 'north' },
 
     // === TANGGA TURUN ===
     { kind: 'stairs_down', col: 25, row: 2, solid: true },
@@ -405,7 +403,6 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
 
     // === BEANBAG & NAP CHILL LOUNGE (Kanan Bawah) ===
     { kind: 'rug', col: 17, row: 12, solid: false },
-    { kind: 'rug', col: 18, row: 12, solid: false },
     { kind: 'sofa', col: 16, row: 11, solid: true },
     { kind: 'sofa', col: 17, row: 11, solid: true },
     { kind: 'sofa', col: 18, row: 11, solid: true },

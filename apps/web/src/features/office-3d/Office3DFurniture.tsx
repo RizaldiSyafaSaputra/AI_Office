@@ -8,7 +8,7 @@ import {
   type FurniturePlacement,
 } from '@/features/office-game/config/officeMap.config';
 import { CustomGlbModel } from './CustomGlbModel';
-import { CUSTOM_FURNITURE_GLB } from './customModels.config';
+import { CUSTOM_FURNITURE_GLB, KENNEY_PARTS } from './customModels.config';
 import { tileToWorld } from './Office3DFloorPlane';
 
 export interface Office3DFurnitureProps {
@@ -29,6 +29,11 @@ function getServerLedColor(status: TaskStatus | 'IDLE'): string {
  * agar selalu menghadap KE DALAM RUANGAN / LORONG, bukan menghadap tembok!
  */
 function getWallFacingRotationY(item: FurniturePlacement): number {
+  if (item.facing === 'south') return 0;
+  if (item.facing === 'north') return Math.PI;
+  if (item.facing === 'east') return Math.PI / 2;
+  if (item.facing === 'west') return -Math.PI / 2;
+
   if (item.row >= 14) return Math.PI; // Menempel dinding depan bawah -> hadap -Z (ke lorong dalam)
   if (item.col <= 1 && item.row > 1) return Math.PI / 2; // Menempel dinding kiri -> hadap +X (ke dalam)
   if (item.col >= 25 && item.row > 1) return -Math.PI / 2; // Menempel dinding kanan -> hadap -X (ke dalam)
@@ -607,6 +612,80 @@ function FurnitureItem3D({
         return null;
     }
   };
+
+  // Komposit Kenney GLB untuk furnitur multi-bagian (Meja + Monitor + Kursi, Meeting, Cafe, Coffee, TV)
+  if (item.kind === 'desk_monitor') {
+    const deskRot = item.facing === 'north' ? Math.PI : 0;
+    return (
+      <group position={[x, 0, z]} rotation={[0, deskRot, 0]}>
+        <CustomGlbModel entry={KENNEY_PARTS.desk} fallback={null} />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.monitor}
+          position={[0, 0, -0.1]}
+          fallback={null}
+        />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.keyboard}
+          position={[0, 0, 0.14]}
+          fallback={null}
+        />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.chairDesk}
+          position={[0, 0, 0.84]}
+          fallback={null}
+        />
+      </group>
+    );
+  }
+
+  if (item.kind === 'meeting_table') {
+    return (
+      <group position={[x, 0, z]}>
+        <CustomGlbModel entry={KENNEY_PARTS.meetingTable} fallback={null} />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.meetingChair}
+          position={[0, 0, 0.84]}
+          fallback={null}
+        />
+      </group>
+    );
+  }
+
+  if (item.kind === 'cafe_table') {
+    return (
+      <group position={[x, 0, z]}>
+        <CustomGlbModel entry={KENNEY_PARTS.cafeTable} fallback={null} />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.cafeStool}
+          position={[-0.68, 0, 0]}
+          fallback={null}
+        />
+        <CustomGlbModel
+          entry={KENNEY_PARTS.cafeStool}
+          position={[0.68, 0, 0]}
+          fallback={null}
+        />
+      </group>
+    );
+  }
+
+  if (item.kind === 'coffee_machine') {
+    return (
+      <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
+        <CustomGlbModel entry={KENNEY_PARTS.coffeeBase} fallback={null} />
+        <CustomGlbModel entry={KENNEY_PARTS.coffeeMachine} fallback={null} />
+      </group>
+    );
+  }
+
+  if (item.kind === 'tv_screen') {
+    return (
+      <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
+        <CustomGlbModel entry={KENNEY_PARTS.tvStand} fallback={null} />
+        <CustomGlbModel entry={KENNEY_PARTS.tvScreen} fallback={null} />
+      </group>
+    );
+  }
 
   if (customGlb && item.kind !== 'stairs_up' && item.kind !== 'stairs_down') {
     return (
