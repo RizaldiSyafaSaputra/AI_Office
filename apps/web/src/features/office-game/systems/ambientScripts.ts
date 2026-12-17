@@ -69,7 +69,7 @@ export const FLOOR_CHAT_SPOTS: Record<FloorNumber, readonly ChatSpotPair[]> = {
     { left: { col: 9, row: 7 }, right: { col: 10, row: 7 } },
     { left: { col: 14, row: 8 }, right: { col: 15, row: 8 } },
     { left: { col: 18, row: 7 }, right: { col: 19, row: 7 } },
-    { left: { col: 24, row: 13 }, right: { col: 25, row: 13 } },
+    { left: { col: 23, row: 12 }, right: { col: 24, row: 12 } },
   ],
   3: [
     { left: { col: 6, row: 4 }, right: { col: 7, row: 4 } },

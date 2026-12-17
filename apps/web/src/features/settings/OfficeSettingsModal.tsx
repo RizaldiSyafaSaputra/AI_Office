@@ -6,7 +6,7 @@ import {
   type OfficeAiProviderRow,
   type OfficeCharacterRow,
 } from '@office/database';
-import { Plus, Save, Settings, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, RefreshCw, Save, Settings, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { gameEventBus } from '@/features/office-game/bridge/GameEventBus';
 import type { FloorNumber } from '@/features/office-game/config/npcRoster.config';
@@ -28,6 +28,15 @@ const PROVIDER_PRESETS: Array<{
   env_key_name: string;
   modelsText: string;
 }> = [
+  {
+    label: '⚡ 9Router Proxy (Lokal)',
+    id: '9router',
+    display_name: '9Router Local Gateway',
+    sdk_type: 'openai-compatible',
+    base_url: 'http://localhost:20128/v1',
+    env_key_name: 'NINEROUTER_API_KEY',
+    modelsText: '',
+  },
   {
     label: '🟣 Claude (Anthropic)',
     id: 'anthropic',
@@ -115,6 +124,15 @@ export function OfficeSettingsModal({
   const [provBaseUrl, setProvBaseUrl] = useState('');
   const [provEnvKey, setProvEnvKey] = useState('');
   const [provModelsText, setProvModelsText] = useState('');
+  const [syncTempKey, setSyncTempKey] = useState('');
+  const [syncingModels, setSyncingModels] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState<
+    Array<{ id: string; ownedBy: string; isCombo: boolean }>
+  >([]);
+  const [modelSearch, setModelSearch] = useState('');
+  const [selectedDiscovered, setSelectedDiscovered] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -228,6 +246,78 @@ export function OfficeSettingsModal({
     }
   }
 
+  async function handleSyncModelsFromEndpoint() {
+    const targetBase = provBaseUrl.trim() || 'http://localhost:20128/v1';
+    setSyncingModels(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch('/api/providers/sync-models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          baseUrl: targetBase,
+          apiKey: syncTempKey.trim() || undefined,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        models?: Array<{ id: string; ownedBy: string; isCombo: boolean }>;
+        error?: string;
+      };
+
+      if (!res.ok || !data.models) {
+        throw new Error(data.error ?? 'Gagal menarik daftar model.');
+      }
+
+      setDiscoveredModels(data.models);
+
+      // Pertahankan model yang sudah ada di kotak teks agar langsung tercentang
+      const existingSet = new Set(
+        provModelsText
+          .split(/[\n,]/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+      setSelectedDiscovered(existingSet);
+
+      setFeedback({
+        type: 'ok',
+        text: `Berhasil menarik ${data.models.length} model/combo dari ${targetBase}! Centang model atau combo yang ingin dipakai lalu klik Simpan Provider.`,
+      });
+    } catch (err) {
+      setDiscoveredModels([]);
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal sinkronisasi model.',
+      });
+    } finally {
+      setSyncingModels(false);
+    }
+  }
+
+  function toggleDiscoveredModel(modelId: string) {
+    setSelectedDiscovered((prev) => {
+      const next = new Set(prev);
+      if (next.has(modelId)) next.delete(modelId);
+      else next.add(modelId);
+      setProvModelsText(Array.from(next).join(', '));
+      return next;
+    });
+  }
+
+  function loadProviderIntoForm(p: OfficeAiProviderRow) {
+    setProvId(p.id);
+    setProvName(p.display_name);
+    setProvSdk(p.sdk_type);
+    setProvBaseUrl(p.base_url ?? '');
+    setProvEnvKey(p.env_key_name);
+    setProvModelsText(p.models.join(', '));
+    setDiscoveredModels([]);
+    setSelectedDiscovered(new Set(p.models));
+    setFeedback(null);
+  }
+
   async function handleSaveProvider(e: React.FormEvent) {
     e.preventDefault();
     if (!provId.trim() || !provName.trim() || !provEnvKey.trim()) {
@@ -281,6 +371,8 @@ export function OfficeSettingsModal({
       setProvBaseUrl('');
       setProvEnvKey('');
       setProvModelsText('');
+      setDiscoveredModels([]);
+      setSelectedDiscovered(new Set());
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -684,20 +776,30 @@ export function OfficeSettingsModal({
                             </p>
                           ) : null}
                         </div>
-                        {p.id !== 'google' ? (
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => handleDeleteProvider(p.id)}
-                            title="Hapus Provider"
-                            className="rounded-lg border border-slate-800 p-1 text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+                            onClick={() => loadProviderIntoForm(p)}
+                            title="Edit Provider / Sync Ulang Model"
+                            className="rounded-lg border border-slate-800 p-1 text-slate-400 hover:border-sky-500/40 hover:text-sky-300"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Pencil className="h-3.5 w-3.5" />
                           </button>
-                        ) : (
-                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                            Default
-                          </span>
-                        )}
+                          {p.id !== 'google' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProvider(p.id)}
+                              title="Hapus Provider"
+                              className="rounded-lg border border-slate-800 p-1 text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                              Default
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap gap-1">
@@ -818,19 +920,124 @@ export function OfficeSettingsModal({
                     />
                   </label>
 
-                  <label className="block space-y-1 sm:col-span-2">
+                  <div className="space-y-1.5 sm:col-span-2">
                     <span className="text-[11px] text-slate-300">
-                      Base URL (Opsional — wajib untuk DeepSeek / OpenRouter /
-                      Ollama)
+                      Base URL (Wajib untuk 9Router / DeepSeek / OpenRouter)
                     </span>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={provBaseUrl}
+                        onChange={(e) => setProvBaseUrl(e.target.value)}
+                        placeholder="contoh: http://localhost:20128/v1"
+                        className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={syncingModels || !provBaseUrl.trim()}
+                        onClick={handleSyncModelsFromEndpoint}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-45"
+                        title="Tarik daftar Combo & Model aktif otomatis dari GET /v1/models"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${syncingModels ? 'animate-spin' : ''}`}
+                        />
+                        {syncingModels
+                          ? 'Menarik...'
+                          : '🔄 Sync Model / Combo'}
+                      </button>
+                    </div>
                     <input
-                      type="text"
-                      value={provBaseUrl}
-                      onChange={(e) => setProvBaseUrl(e.target.value)}
-                      placeholder="contoh: https://api.deepseek.com/v1"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"
+                      type="password"
+                      value={syncTempKey}
+                      onChange={(e) => setSyncTempKey(e.target.value)}
+                      placeholder="(Opsional) API Key sementara khusus untuk Sync /v1/models — tidak disimpan ke database"
+                      className="w-full rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1 font-mono text-[11px] text-slate-300 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
                     />
-                  </label>
+                  </div>
+
+                  {/* Pemilih Interaktif Model & Combo hasil Sync dari 9Router */}
+                  {discoveredModels.length > 0 ? (
+                    <div className="space-y-2 rounded-xl border border-cyan-500/30 bg-slate-950/80 p-3 sm:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-cyan-300">
+                          ⚡ Ditemukan {discoveredModels.length} Model & Combo (
+                          {selectedDiscovered.size} dipilih)
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={modelSearch}
+                            onChange={(e) => setModelSearch(e.target.value)}
+                            placeholder="Filter model / combo..."
+                            className="w-40 rounded-lg border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] text-white focus:border-cyan-400 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const all = new Set(
+                                discoveredModels.map((m) => m.id),
+                              );
+                              setSelectedDiscovered(all);
+                              setProvModelsText(Array.from(all).join(', '));
+                            }}
+                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300 hover:text-white"
+                          >
+                            Pilih Semua
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDiscovered(new Set());
+                              setProvModelsText('');
+                            }}
+                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400 hover:text-white"
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                        {discoveredModels
+                          .filter((m) =>
+                            modelSearch.trim()
+                              ? m.id
+                                  .toLowerCase()
+                                  .includes(modelSearch.trim().toLowerCase()) ||
+                                m.ownedBy
+                                  .toLowerCase()
+                                  .includes(modelSearch.trim().toLowerCase())
+                              : true,
+                          )
+                          .map((m) => {
+                            const checked = selectedDiscovered.has(m.id);
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => toggleDiscoveredModel(m.id)}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] transition ${
+                                  checked
+                                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                                    : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
+                                }`}
+                              >
+                                {checked ? (
+                                  <Check className="h-3 w-3 text-emerald-300" />
+                                ) : null}
+                                {m.isCombo ? (
+                                  <span className="rounded bg-amber-500/20 px-1 text-[9px] font-bold text-amber-300">
+                                    COMBO
+                                  </span>
+                                ) : null}
+                                <span>{m.id}</span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  ) : null}
 
                   <label className="block space-y-1 sm:col-span-2">
                     <span className="text-[11px] text-slate-300">

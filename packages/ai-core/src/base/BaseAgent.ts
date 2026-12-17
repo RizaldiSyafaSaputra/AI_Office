@@ -50,12 +50,19 @@ export interface AgentRunContext {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function isRateLimitError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
+function isTransientProviderError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
   return (
     msg.includes('429') ||
-    msg.toLowerCase().includes('resource_exhausted') ||
-    msg.toLowerCase().includes('rate limit')
+    msg.includes('503') ||
+    msg.includes('502') ||
+    msg.includes('504') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('unavailable') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('rate limit') ||
+    msg.includes('temporarily')
   );
 }
 
@@ -96,15 +103,18 @@ export abstract class BaseAgent {
       repoMapSnippet: ctx.repoMapSnippet,
     });
 
-    const result = await this.withRateLimitRetry(() =>
-      generateText({
-        model,
-        system,
-        prompt: ctx.userPrompt,
-        temperature: this.profile.temperature,
-        stopWhen: stepCountIs(this.profile.maxSteps),
-        tools: ctx.tools,
-      }),
+    const result = await this.withTransientRetry(
+      (activeModel) =>
+        generateText({
+          model: activeModel,
+          system,
+          prompt: ctx.userPrompt,
+          temperature: this.profile.temperature,
+          stopWhen: stepCountIs(this.profile.maxSteps),
+          tools: ctx.tools,
+        }),
+      model,
+      ctx,
     );
 
     const inputTokens = result.totalUsage?.inputTokens ?? result.usage?.inputTokens ?? 0;
@@ -154,14 +164,17 @@ export abstract class BaseAgent {
       repoMapSnippet: ctx.repoMapSnippet,
     });
 
-    const result = await this.withRateLimitRetry(() =>
-      generateObject({
-        model,
-        system,
-        prompt: ctx.userPrompt,
-        temperature: this.profile.temperature,
-        schema,
-      }),
+    const result = await this.withTransientRetry(
+      (activeModel) =>
+        generateObject({
+          model: activeModel,
+          system,
+          prompt: ctx.userPrompt,
+          temperature: this.profile.temperature,
+          schema,
+        }),
+      model,
+      ctx,
     );
 
     const inputTokens = result.usage?.inputTokens ?? 0;
@@ -220,22 +233,58 @@ export abstract class BaseAgent {
     });
   }
 
-  private async withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
+  private async withTransientRetry<T>(
+    fn: (activeModel: ReturnType<ProviderRegistry['resolveModel']>) => Promise<T>,
+    primaryModel: ReturnType<ProviderRegistry['resolveModel']>,
+    ctx: Pick<AgentRunContext, 'hooks'>,
+  ): Promise<T> {
     let attempt = 0;
-    const maxRetries = 2;
+    const maxRetries = 3;
 
     while (true) {
       try {
-        return await fn();
+        return await fn(primaryModel);
       } catch (err) {
-        if (!isRateLimitError(err) || attempt >= maxRetries) {
+        if (!isTransientProviderError(err)) {
           throw err;
         }
+
+        if (attempt >= maxRetries) {
+          // Graceful Auto-Fallback: jika Google gemini-2.5-flash sedang high demand / 503,
+          // coba sekali lagi dengan gemini-2.0-flash agar tiket tidak gagal di tengah jalan!
+          if (
+            this.profile.provider === 'google' &&
+            this.profile.model !== 'gemini-2.0-flash'
+          ) {
+            console.warn(
+              `[${this.profile.displayName}] ${this.profile.model} masih high demand setelah ${maxRetries}x retry -> fallback otomatis ke google/gemini-2.0-flash...`,
+            );
+            await ctx.hooks?.onVisualStateChange?.({
+              agentId: this.profile.id,
+              state: 'WORKING',
+              targetZone: 'desk',
+              bubbleText: '⚡ Model ramai, beralih ke cadangan gemini-2.0-flash...',
+            });
+            const fallbackModel = this.providers.resolveModel(
+              'google',
+              'gemini-2.0-flash',
+            );
+            return await fn(fallbackModel);
+          }
+          throw err;
+        }
+
         attempt += 1;
-        const delayMs = attempt * 3500;
+        const delayMs = attempt * 4000;
         console.warn(
-          `[${this.profile.displayName}] Terkena 429 Rate Limit, mencoba ulang dalam ${delayMs}ms (percobaan ${attempt}/${maxRetries})...`,
+          `[${this.profile.displayName}] Provider sedang ramai/503/429, mencoba ulang dalam ${delayMs}ms (percobaan ${attempt}/${maxRetries})...`,
         );
+        await ctx.hooks?.onVisualStateChange?.({
+          agentId: this.profile.id,
+          state: 'WORKING',
+          targetZone: 'desk',
+          bubbleText: `⏳ Server AI ramai, coba ulang (${attempt}/${maxRetries})...`,
+        });
         await sleep(delayMs);
       }
     }

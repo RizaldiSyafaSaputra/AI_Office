@@ -503,3 +503,47 @@ export const AGENT_ZONE_TILES: Record<
     server_rack: { col: 25, row: 11 },
   },
 };
+
+const NPC_MEETING_SLOTS: readonly { col: number; row: number }[] = [
+  { col: 11, row: 2 },
+  { col: 13, row: 2 },
+  { col: 14, row: 4 },
+  { col: 12, row: 4 },
+  { col: 10, row: 4 },
+];
+
+/**
+ * Mengembalikan koordinat walkable di Lantai 1 untuk SEMUA agent (4 AI Utama maupun 16 NPC AI Worker).
+ * Mencegah NPC seperti Nadia terjebak tanpa target saat menerima BRIEFING / WORKING / IDLE.
+ */
+export function resolveAgentZoneTile(
+  agentId: string,
+  zone: 'lounge' | 'meeting' | 'desk' | 'server_rack',
+  fallbackDeskTile?: { x: number; y: number },
+  homeFloor: FloorNumber = 1,
+): { col: number; row: number } {
+  const core = AGENT_ZONE_TILES[agentId];
+  if (core) {
+    return core[zone];
+  }
+
+  let hash = 0;
+  for (let i = 0; i < agentId.length; i++) {
+    hash = (hash * 31 + agentId.charCodeAt(i)) >>> 0;
+  }
+
+  if (zone === 'meeting') {
+    return NPC_MEETING_SLOTS[hash % NPC_MEETING_SLOTS.length]!;
+  }
+  if (zone === 'server_rack') {
+    return { col: 25, row: 12 };
+  }
+  if (zone === 'lounge') {
+    return { col: 2 + (hash % 5), row: 4 };
+  }
+  // zone === 'desk'
+  if (homeFloor === 1 && fallbackDeskTile) {
+    return { col: fallbackDeskTile.x, row: fallbackDeskTile.y };
+  }
+  return { col: 15 + (hash % 3), row: 12 };
+}

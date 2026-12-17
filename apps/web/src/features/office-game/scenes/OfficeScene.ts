@@ -15,6 +15,7 @@ import {
   FLOOR_ROOM_LABELS,
   MAP_COLS,
   MAP_ROWS,
+  resolveAgentZoneTile,
   STAIRS_PORTAL_TILE,
   TILE_SIZE,
 } from '../config/officeMap.config';
@@ -502,12 +503,12 @@ export class OfficeScene extends Phaser.Scene {
         this.emitFloorOccupancy();
       }
 
-      const zoneMap = AGENT_ZONE_TILES[payload.agentId];
-      const targetTile = zoneMap?.[payload.zone];
-      if (!targetTile) {
-        char.applyVisualState(payload.state, payload.bubbleText);
-        return;
-      }
+      const targetTile = resolveAgentZoneTile(
+        payload.agentId,
+        payload.zone,
+        char.profile.deskTile,
+        this.homeFloors.get(payload.agentId) ?? 1,
+      );
 
       const currentTile = char.getTileCoord();
       void this.pathfinder

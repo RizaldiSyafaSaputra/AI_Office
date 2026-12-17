@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import type { BossInteractionType } from '@/features/office-game/bridge/GameEventBus';
 import type { FloorNumber } from '@/features/office-game/config/npcRoster.config';
 import {
-  AGENT_ZONE_TILES,
   FLOOR_FURNITURE,
+  resolveAgentZoneTile,
   STAIRS_PORTAL_TILE,
 } from '@/features/office-game/config/officeMap.config';
 import { FLOOR_WANDER_SPOTS } from '@/features/office-game/systems/ambientScripts';
@@ -542,13 +542,17 @@ export function VoxelCharacter3D({
   }, [floor, pathfinder]);
 
   // Saat ada perintah/zona live (misal BRIEFING -> meeting, WORKING -> desk/server_rack),
-  // langsung cari jalur A* melewati pintu!
+  // langsung cari jalur A* melewati pintu di Lantai 1 (berlaku untuk 4 AI Utama MAUPUN NPC AI Worker seperti Nadia!)
   useEffect(() => {
-    const zoneSet = AGENT_ZONE_TILES[profile.id];
-    if (!zoneSet || floor !== 1) return;
+    if (floor !== 1) return;
     if (state === 'IDLE' && !bubbleText) return;
 
-    const destTile = zoneSet[targetZone] ?? zoneSet.lounge;
+    const destTile = resolveAgentZoneTile(
+      profile.id,
+      targetZone,
+      profile.deskTile,
+      homeFloor,
+    );
     const m = motionRef.current;
     if (
       m.currentTile.col === destTile.col &&
@@ -560,6 +564,7 @@ export function VoxelCharacter3D({
     let cancelled = false;
     m.isFindingPath = true;
     m.pendingThought = undefined;
+    m.pendingTargetFloor = null;
     setAmbientBubble(undefined);
 
     void pathfinder
@@ -567,7 +572,6 @@ export function VoxelCharacter3D({
       .then((path) => {
         if (cancelled) return;
         m.isFindingPath = false;
-        // Buang tile pertama jika sama dengan posisi saat ini
         const steps =
           path.length > 1 ? path.slice(1) : path.length === 1 ? path : [];
         m.pathQueue = steps;
@@ -576,7 +580,16 @@ export function VoxelCharacter3D({
     return () => {
       cancelled = true;
     };
-  }, [profile.id, floor, state, targetZone, bubbleText, pathfinder]);
+  }, [
+    profile.id,
+    profile.deskTile,
+    homeFloor,
+    floor,
+    state,
+    targetZone,
+    bubbleText,
+    pathfinder,
+  ]);
 
   // Reaksi saat Boss menekan tombol Puji / Kopi / Sapa / Tegur + Partikel 3D
   useEffect(() => {

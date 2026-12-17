@@ -794,7 +794,18 @@ export class CommandDispatcher {
   }
 
   private async resetTeamToLounge(taskId: string): Promise<void> {
-    for (const agentId of ['manager', 'researcher', 'frontend', 'backend']) {
+    const coreIds = ['manager', 'researcher', 'frontend', 'backend'];
+    const stepAgents: string[] = [];
+    try {
+      const steps = await this.tasksRepo.listTaskSteps(taskId);
+      for (const s of steps) {
+        stepAgents.push(s.assigned_agent);
+      }
+    } catch {
+      // Abaikan jika gagal mengambil daftar steps
+    }
+    const allAgents = Array.from(new Set([...coreIds, ...stepAgents]));
+    for (const agentId of allAgents) {
       await this.hub.emitAgentVisualState({
         taskId,
         agentId,

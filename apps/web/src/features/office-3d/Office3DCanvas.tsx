@@ -198,7 +198,8 @@ export default function Office3DCanvas({
           changed = true;
         }
         const live = demoOverrides[r.profile.id] ?? agentStates[r.profile.id];
-        if (r.isCore && live && live.state !== 'IDLE' && next[r.profile.id] !== 1) {
+        // SEMUA karakter (termasuk NPC AI Worker seperti Nadia) langsung kembali ke Lantai 1 saat menerima BRIEFING/WORKING!
+        if (live && live.state !== 'IDLE' && next[r.profile.id] !== 1) {
           next[r.profile.id] = 1;
           changed = true;
         }
