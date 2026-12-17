@@ -18,6 +18,7 @@ import {
   resolveCampusZoneTile,
 } from './campusMap.config';
 import type { CharacterWorldPos } from './Office3DFloorPlane';
+import { SimsCharacterMesh, type SimsRigRefs } from './SimsCharacterMesh';
 
 export interface BossReactionPayload {
   action: BossInteractionType;
@@ -161,153 +162,6 @@ function createParticleTexture(symbol: string): THREE.CanvasTexture {
   return tex;
 }
 
-type AccessoryKind = 'glasses_tie' | 'headphones' | 'cap' | 'glasses' | 'beanie';
-
-function resolveAccessoryKind(agentId: string): AccessoryKind {
-  if (agentId === 'manager' || agentId === 'npc_maya') return 'glasses_tie';
-  if (
-    agentId === 'frontend' ||
-    agentId === 'npc_kiki' ||
-    agentId === 'npc_bagas' ||
-    agentId === 'npc_citra'
-  ) {
-    return 'headphones';
-  }
-  if (
-    agentId === 'backend' ||
-    agentId === 'npc_dika' ||
-    agentId === 'npc_tomi' ||
-    agentId === 'npc_reza'
-  ) {
-    return 'cap';
-  }
-  if (
-    agentId === 'researcher' ||
-    agentId === 'npc_nadia' ||
-    agentId === 'npc_fajar' ||
-    agentId === 'npc_hendra' ||
-    agentId === 'npc_alif'
-  ) {
-    return 'glasses';
-  }
-  return 'beanie';
-}
-
-function CharacterAccessory3D({
-  kind,
-  accentColor,
-}: {
-  kind: AccessoryKind;
-  accentColor: string;
-}) {
-  switch (kind) {
-    case 'glasses_tie':
-      return (
-        <group>
-          {/* Kacamata pintar bingkai hitam */}
-          <mesh position={[-0.085, 0.99, 0.195]}>
-            <boxGeometry args={[0.11, 0.085, 0.02]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.3} />
-          </mesh>
-          <mesh position={[0.085, 0.99, 0.195]}>
-            <boxGeometry args={[0.11, 0.085, 0.02]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 1.0, 0.195]}>
-            <boxGeometry args={[0.06, 0.02, 0.02]} />
-            <meshStandardMaterial color="#0f172a" />
-          </mesh>
-          {/* Dasi rapi di dada */}
-          <mesh position={[0, 0.58, 0.13]}>
-            <boxGeometry args={[0.07, 0.24, 0.025]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.5} />
-          </mesh>
-        </group>
-      );
-
-    case 'headphones':
-      return (
-        <group>
-          {/* Band headphone melengkung di atas kepala */}
-          <mesh position={[0, 1.22, 0]}>
-            <boxGeometry args={[0.45, 0.045, 0.07]} />
-            <meshStandardMaterial color="#18181b" roughness={0.4} />
-          </mesh>
-          {/* Earcup kiri & kanan warna aksen */}
-          <mesh position={[-0.22, 1.0, 0]}>
-            <boxGeometry args={[0.06, 0.16, 0.14]} />
-            <meshStandardMaterial color={accentColor} roughness={0.4} />
-          </mesh>
-          <mesh position={[0.22, 1.0, 0]}>
-            <boxGeometry args={[0.06, 0.16, 0.14]} />
-            <meshStandardMaterial color={accentColor} roughness={0.4} />
-          </mesh>
-        </group>
-      );
-
-    case 'cap':
-      return (
-        <group>
-          {/* Topi baseball low-poly */}
-          <mesh position={[0, 1.19, 0]}>
-            <boxGeometry args={[0.42, 0.09, 0.4]} />
-            <meshStandardMaterial color={accentColor} roughness={0.65} />
-          </mesh>
-          {/* Visor depan topi */}
-          <mesh position={[0, 1.15, 0.24]}>
-            <boxGeometry args={[0.38, 0.035, 0.16]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.65} />
-          </mesh>
-        </group>
-      );
-
-    case 'glasses':
-      return (
-        <group>
-          {/* Kacamata lab/riset modern */}
-          <mesh position={[-0.085, 0.99, 0.195]}>
-            <boxGeometry args={[0.11, 0.08, 0.02]} />
-            <meshStandardMaterial
-              color="#38bdf8"
-              transparent
-              opacity={0.55}
-              roughness={0.2}
-            />
-          </mesh>
-          <mesh position={[0.085, 0.99, 0.195]}>
-            <boxGeometry args={[0.11, 0.08, 0.02]} />
-            <meshStandardMaterial
-              color="#38bdf8"
-              transparent
-              opacity={0.55}
-              roughness={0.2}
-            />
-          </mesh>
-          <mesh position={[0, 1.0, 0.195]}>
-            <boxGeometry args={[0.06, 0.02, 0.02]} />
-            <meshStandardMaterial color="#334155" />
-          </mesh>
-        </group>
-      );
-
-    case 'beanie':
-    default:
-      return (
-        <group>
-          {/* Topi beanie santai + pom-pom kecil */}
-          <mesh position={[0, 1.2, -0.01]}>
-            <boxGeometry args={[0.4, 0.1, 0.38]} />
-            <meshStandardMaterial color={accentColor} roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 1.28, -0.01]}>
-            <sphereGeometry args={[0.065, 8, 8]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.85} />
-          </mesh>
-        </group>
-      );
-  }
-}
-
 function FloatingEmoteParticles3D({ symbol }: { symbol: string }) {
   const groupRef = useRef<THREE.Group>(null);
   const tex = useMemo(() => createParticleTexture(symbol), [symbol]);
@@ -324,12 +178,12 @@ function FloatingEmoteParticles3D({ symbol }: { symbol: string }) {
     ageRef.current += Math.min(delta, 0.05);
     const t = ageRef.current;
     if (!groupRef.current) return;
-    groupRef.current.position.y = 1.45 + Math.min(t * 0.42, 0.95);
+    groupRef.current.position.y = 1.78 + Math.min(t * 0.42, 0.95);
     groupRef.current.rotation.y = t * 1.4;
   });
 
   return (
-    <group ref={groupRef} position={[0, 1.45, 0]}>
+    <group ref={groupRef} position={[0, 1.78, 0]}>
       <sprite position={[-0.28, 0.12, 0]} scale={[0.38, 0.38, 1]} renderOrder={22}>
         <spriteMaterial map={tex} transparent depthWrite={false} />
       </sprite>
@@ -364,11 +218,34 @@ export function VoxelCharacter3D({
   onSelectedScreenPos,
 }: VoxelCharacter3DProps) {
   const rootRef = useRef<THREE.Group>(null);
-  const bodyRef = useRef<THREE.Group>(null);
-  const leftLegRef = useRef<THREE.Mesh>(null);
-  const rightLegRef = useRef<THREE.Mesh>(null);
-  const leftArmRef = useRef<THREE.Mesh>(null);
-  const rightArmRef = useRef<THREE.Mesh>(null);
+  const bodyGroupRef = useRef<THREE.Group>(null);
+  const headGroupRef = useRef<THREE.Group>(null);
+  const leftShoulderRef = useRef<THREE.Group>(null);
+  const rightShoulderRef = useRef<THREE.Group>(null);
+  const leftElbowRef = useRef<THREE.Group>(null);
+  const rightElbowRef = useRef<THREE.Group>(null);
+  const leftHipRef = useRef<THREE.Group>(null);
+  const rightHipRef = useRef<THREE.Group>(null);
+  const leftKneeRef = useRef<THREE.Group>(null);
+  const rightKneeRef = useRef<THREE.Group>(null);
+  const plumbobRef = useRef<THREE.Mesh>(null);
+
+  const rigRefs = useMemo<SimsRigRefs>(
+    () => ({
+      bodyGroupRef,
+      headGroupRef,
+      leftShoulderRef,
+      rightShoulderRef,
+      leftElbowRef,
+      rightElbowRef,
+      leftHipRef,
+      rightHipRef,
+      leftKneeRef,
+      rightKneeRef,
+      plumbobRef,
+    }),
+    [],
+  );
 
   const { camera, size } = useThree();
   const projVec = useMemo(() => new THREE.Vector3(), []);
@@ -384,11 +261,6 @@ export function VoxelCharacter3D({
     'none' | 'happy' | 'nervous'
   >('none');
   const [particleSymbol, setParticleSymbol] = useState<string | null>(null);
-
-  const accessoryKind = useMemo(
-    () => resolveAccessoryKind(profile.id),
-    [profile.id],
-  );
 
   const [startX, startZ] = useMemo(
     () => campusTileToWorld(initialTile.col, initialTile.row),
@@ -606,65 +478,131 @@ export function VoxelCharacter3D({
       rootRef.current.rotation.y = m.yaw;
     }
 
-    // 3. Animasi ayunan tangan/kaki, pose duduk di kursi, & ekspresi tubuh
-    const walkSwing = m.isMoving ? Math.sin(t * 11) * 0.52 : 0;
+    // 3. Animasi sendi halus bergaya The Sims (berjalan, duduk, mengetik, santai, & selebrasi)
+    const blend = Math.min(1, dt * 12);
     const isTyping =
       state === 'WORKING' || (activeSeat?.isDesk === true && state === 'IDLE');
-    const workSwing =
-      state === 'WORKING'
-        ? Math.sin(t * 16) * 0.25 - 0.85
-        : isTyping
-          ? Math.sin(t * 6) * 0.08 - 0.65
-          : 0;
+    const isCelebrating = reactionMood === 'happy' || state === 'CELEBRATING';
 
-    if (leftLegRef.current && rightLegRef.current) {
-      if (isAtSeat) {
-        // Kaki menekuk ke depan di atas dudukan kursi/bangku
-        leftLegRef.current.rotation.x = -Math.PI / 2.25;
-        rightLegRef.current.rotation.x = -Math.PI / 2.25;
-        leftLegRef.current.position.set(-0.1, 0.27, 0.13);
-        rightLegRef.current.position.set(0.1, 0.27, 0.13);
-      } else {
-        leftLegRef.current.rotation.x = walkSwing;
-        rightLegRef.current.rotation.x = -walkSwing;
-        leftLegRef.current.position.set(-0.1, 0.19, 0);
-        rightLegRef.current.position.set(0.1, 0.19, 0);
-      }
+    // Target sudut sendi pinggul & lutut
+    const stride = m.isMoving ? Math.sin(t * 9.5) * 0.56 : 0;
+    const targetLeftHipX = isAtSeat ? -Math.PI / 2.06 : stride;
+    const targetRightHipX = isAtSeat ? -Math.PI / 2.06 : -stride;
+    const targetLeftKneeX = isAtSeat
+      ? Math.PI / 2.06
+      : m.isMoving
+        ? Math.max(0, -Math.sin(t * 9.5)) * 0.55
+        : 0;
+    const targetRightKneeX = isAtSeat
+      ? Math.PI / 2.06
+      : m.isMoving
+        ? Math.max(0, Math.sin(t * 9.5)) * 0.55
+        : 0;
+
+    if (leftHipRef.current && rightHipRef.current) {
+      leftHipRef.current.rotation.x +=
+        (targetLeftHipX - leftHipRef.current.rotation.x) * blend;
+      rightHipRef.current.rotation.x +=
+        (targetRightHipX - rightHipRef.current.rotation.x) * blend;
+    }
+    if (leftKneeRef.current && rightKneeRef.current) {
+      leftKneeRef.current.rotation.x +=
+        (targetLeftKneeX - leftKneeRef.current.rotation.x) * blend;
+      rightKneeRef.current.rotation.x +=
+        (targetRightKneeX - rightKneeRef.current.rotation.x) * blend;
     }
 
-    if (leftArmRef.current) {
-      leftArmRef.current.rotation.x = isTyping
-        ? workSwing
+    // Target sudut sendi bahu & siku
+    const typeWave = state === 'WORKING' ? Math.sin(t * 14) * 0.14 : Math.sin(t * 5) * 0.05;
+    const targetLeftShoulderX = isCelebrating
+      ? -2.25 + Math.sin(t * 11) * 0.2
+      : isTyping
+        ? -0.56
         : isAtSeat
-          ? -0.25
-          : -walkSwing * 0.8;
-    }
-    if (rightArmRef.current) {
-      rightArmRef.current.rotation.x = isTyping
-        ? state === 'WORKING'
-          ? -Math.sin(t * 16) * 0.25 - 0.85
-          : workSwing
+          ? -0.24
+          : -stride * 0.72;
+    const targetRightShoulderX = isCelebrating
+      ? -2.25 - Math.sin(t * 11) * 0.2
+      : isTyping
+        ? -0.56
         : isAtSeat
-          ? -0.25
-          : walkSwing * 0.8;
+          ? -0.24
+          : stride * 0.72;
+    const targetLeftElbowX = isCelebrating
+      ? -0.42
+      : isTyping
+        ? -0.95 + typeWave
+        : isAtSeat
+          ? -0.48
+          : m.isMoving
+            ? -0.28
+            : -0.08;
+    const targetRightElbowX = isCelebrating
+      ? -0.42
+      : isTyping
+        ? -0.95 - typeWave
+        : isAtSeat
+          ? -0.48
+          : m.isMoving
+            ? -0.28
+            : -0.08;
+
+    if (leftShoulderRef.current && rightShoulderRef.current) {
+      leftShoulderRef.current.rotation.x +=
+        (targetLeftShoulderX - leftShoulderRef.current.rotation.x) * blend;
+      rightShoulderRef.current.rotation.x +=
+        (targetRightShoulderX - rightShoulderRef.current.rotation.x) * blend;
+      leftShoulderRef.current.rotation.z = isCelebrating ? -0.24 : -0.07;
+      rightShoulderRef.current.rotation.z = isCelebrating ? 0.24 : 0.07;
+    }
+    if (leftElbowRef.current && rightElbowRef.current) {
+      leftElbowRef.current.rotation.x +=
+        (targetLeftElbowX - leftElbowRef.current.rotation.x) * blend;
+      rightElbowRef.current.rotation.x +=
+        (targetRightElbowX - rightElbowRef.current.rotation.x) * blend;
     }
 
-    if (bodyRef.current) {
-      const seatBaseY = activeSeat?.seatY ?? -0.05;
-      const bob =
-        reactionMood === 'happy' || state === 'CELEBRATING'
-          ? Math.abs(Math.sin(t * 9)) * 0.24
-          : isAtSeat
-            ? seatBaseY + Math.sin(t * 2.2) * 0.012
-            : m.isMoving
-              ? Math.abs(Math.sin(t * 11)) * 0.065
-              : Math.sin(t * 2.4) * 0.025;
-      bodyRef.current.position.y = bob;
+    // Anggukan & lirikan kepala natural
+    if (headGroupRef.current) {
+      const targetHeadX = isTyping
+        ? 0.14
+        : isCelebrating
+          ? -0.14
+          : Math.sin(t * 1.4) * 0.03;
+      const targetHeadY =
+        m.isMoving || isTyping ? 0 : Math.sin(t * 0.65) * 0.16;
+      headGroupRef.current.rotation.x +=
+        (targetHeadX - headGroupRef.current.rotation.x) * blend;
+      headGroupRef.current.rotation.y +=
+        (targetHeadY - headGroupRef.current.rotation.y) * blend;
+    }
+
+    // Tinggi badan saat berdiri, duduk di kursi/sofa, atau melompat senang
+    if (bodyGroupRef.current) {
+      const seatBaseY = -0.14 + (activeSeat?.seatY ?? 0);
+      const targetBodyY = isCelebrating
+        ? Math.abs(Math.sin(t * 8.5)) * 0.22
+        : isAtSeat
+          ? seatBaseY + Math.sin(t * 2.1) * 0.008
+          : m.isMoving
+            ? Math.abs(Math.sin(t * 9.5)) * 0.045
+            : Math.sin(t * 2.2) * 0.015;
+      bodyGroupRef.current.position.y +=
+        (targetBodyY - bodyGroupRef.current.position.y) * Math.min(1, dt * 14);
+      bodyGroupRef.current.rotation.x +=
+        ((m.isMoving ? 0.06 : 0) - bodyGroupRef.current.rotation.x) * blend;
+    }
+
+    // Putar & apungkan kristal Plumbob Sims di atas kepala
+    if (plumbobRef.current) {
+      plumbobRef.current.rotation.y += dt * 1.85;
+      const plumbobBaseY = isAtSeat ? 1.56 : 1.74;
+      plumbobRef.current.position.y = plumbobBaseY + Math.sin(t * 3.0) * 0.05;
     }
 
     // 4. Proyeksikan posisi kepala ke koordinat layar 2D
     if (isSelected && onSelectedScreenPos) {
-      projVec.set(renderX, 1.95, renderZ);
+      projVec.set(renderX, 2.32, renderZ);
       projVec.project(camera);
       const sx = (projVec.x * 0.5 + 0.5) * size.width;
       const sy = (-projVec.y * 0.5 + 0.5) * size.height;
@@ -716,80 +654,16 @@ export function VoxelCharacter3D({
         <meshBasicMaterial color="#020617" transparent opacity={0.45} />
       </mesh>
 
-      {/* Tubuh Voxel 3D */}
-      <group ref={bodyRef}>
-        <mesh ref={leftLegRef} position={[-0.1, 0.19, 0]} castShadow>
-          <boxGeometry args={[0.14, 0.36, 0.16]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.8} />
-        </mesh>
-        <mesh ref={rightLegRef} position={[0.1, 0.19, 0]} castShadow>
-          <boxGeometry args={[0.14, 0.36, 0.16]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.8} />
-        </mesh>
-
-        <mesh position={[0, 0.56, 0]} castShadow>
-          <boxGeometry args={[0.4, 0.42, 0.24]} />
-          <meshStandardMaterial
-            color={profile.accentColor}
-            roughness={0.55}
-            metalness={0.08}
-          />
-        </mesh>
-
-        <mesh position={[0, 0.74, 0.1]}>
-          <boxGeometry args={[0.16, 0.08, 0.06]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.7} />
-        </mesh>
-
-        <mesh ref={leftArmRef} position={[-0.27, 0.56, 0]} castShadow>
-          <boxGeometry args={[0.12, 0.36, 0.14]} />
-          <meshStandardMaterial color={profile.accentColor} roughness={0.6} />
-        </mesh>
-        <mesh ref={rightArmRef} position={[0.27, 0.56, 0]} castShadow>
-          <boxGeometry args={[0.12, 0.36, 0.14]} />
-          <meshStandardMaterial color={profile.accentColor} roughness={0.6} />
-        </mesh>
-
-        <mesh position={[0, 0.98, 0]} castShadow>
-          <boxGeometry args={[0.38, 0.36, 0.36]} />
-          <meshStandardMaterial color="#fde68a" roughness={0.65} />
-        </mesh>
-
-        <mesh position={[0, 1.15, -0.02]} castShadow>
-          <boxGeometry args={[0.41, 0.11, 0.39]} />
-          <meshStandardMaterial
-            color={isCoreAgent ? '#0f172a' : '#334155'}
-            roughness={0.85}
-          />
-        </mesh>
-
-        {/* Mata (berubah ekspresi saat happy/nervous) */}
-        <mesh position={[-0.08, 0.99, 0.185]}>
-          <boxGeometry
-            args={[
-              0.055,
-              reactionMood === 'happy' ? 0.035 : 0.065,
-              0.02,
-            ]}
-          />
-          <meshBasicMaterial color="#0f172a" />
-        </mesh>
-        <mesh position={[0.08, 0.99, 0.185]}>
-          <boxGeometry
-            args={[
-              0.055,
-              reactionMood === 'happy' ? 0.035 : 0.065,
-              0.02,
-            ]}
-          />
-          <meshBasicMaterial color="#0f172a" />
-        </mesh>
-        {/* Aksesori 3D unik per peran (Kacamata/Dasi, Headphone, Topi, Beanie) */}
-        <CharacterAccessory3D
-          kind={accessoryKind}
-          accentColor={profile.accentColor}
-        />
-      </group>
+      {/* Tubuh Humanoid Bergaya The Sims 3D */}
+      <SimsCharacterMesh
+        agentId={profile.id}
+        accentColor={profile.accentColor}
+        isCoreAgent={isCoreAgent}
+        isSelected={isSelected}
+        state={state}
+        reactionMood={reactionMood}
+        rigRefs={rigRefs}
+      />
 
       {/* Partikel 3D melayang saat interaksi Boss atau sedang WORKING */}
       {particleSymbol ? (
@@ -799,7 +673,7 @@ export function VoxelCharacter3D({
       ) : null}
 
       {/* Label Nama & Speech Bubble (Native Three.js Billboard Sprite) */}
-      <sprite position={[0, 1.58, 0]} scale={[2.35, 0.88, 1]} renderOrder={15}>
+      <sprite position={[0, 2.06, 0]} scale={[2.35, 0.88, 1]} renderOrder={15}>
         <spriteMaterial map={nameplateTexture} transparent depthWrite={false} />
       </sprite>
     </group>
