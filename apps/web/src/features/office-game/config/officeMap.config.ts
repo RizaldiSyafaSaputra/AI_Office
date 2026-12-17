@@ -45,6 +45,8 @@ export interface FurniturePlacement {
   col: number;
   row: number;
   solid: boolean;
+  /** Opsional: 'north' memutar meja 180° agar saling berhadapan (back-to-back workstation island) */
+  facing?: 'south' | 'north';
 }
 
 export interface RoomLabelSpec {
@@ -245,21 +247,31 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'stairs_up', col: 25, row: 2, solid: true },
     { kind: 'stairs_up', col: 26, row: 2, solid: true },
 
-    // === WORKSTATION ROWS KOHEHIF (Area Open-Plan Bawah — 2 Cluster Rapat & Rapi) ===
-    // Cluster Kiri: Frontend & Backend (Baris 1: row 10, Baris 2: row 13 -> lorong tengah luas)
+    // === WORKSTATION ISLANDS BERHADAPAN (Back-to-Back seperti Studio Modern!) ===
+    // Island 1: Frontend (row 10 hadap utara + row 11 hadap selatan)
     { kind: 'plant', col: 1, row: 9, solid: true },
     { kind: 'cabinet', col: 1, row: 11, solid: true },
     { kind: 'floor_lamp', col: 1, row: 14, solid: true },
+    { kind: 'desk_monitor', col: 3, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 4, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 5, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 6, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 3, row: 11, solid: true },
     { kind: 'desk_monitor', col: 4, row: 11, solid: true },
     { kind: 'desk_monitor', col: 5, row: 11, solid: true },
     { kind: 'desk_monitor', col: 6, row: 11, solid: true },
     { kind: 'bookshelf', col: 8, row: 14, solid: true },
 
-    // Cluster Tengah: Backend, QA & Mobile (menyatu rapi)
+    // Island 2 & 3: Backend + QA & Mobile (saling berhadapan)
+    { kind: 'desk_monitor', col: 10, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 11, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 12, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 10, row: 11, solid: true },
     { kind: 'desk_monitor', col: 11, row: 11, solid: true },
     { kind: 'desk_monitor', col: 12, row: 11, solid: true },
+    { kind: 'desk_monitor', col: 15, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 16, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 17, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 15, row: 11, solid: true },
     { kind: 'desk_monitor', col: 16, row: 11, solid: true },
     { kind: 'desk_monitor', col: 17, row: 11, solid: true },
@@ -312,24 +324,34 @@ export const FLOOR_FURNITURE: Record<FloorNumber, readonly FurniturePlacement[]>
     { kind: 'stairs_up', col: 25, row: 2, solid: true },
     { kind: 'stairs_down', col: 26, row: 2, solid: true },
 
-    // === OPEN-PLAN CREATIVE, GROWTH & OPS WORKSTATIONS (Bawah) ===
+    // === OPEN-PLAN CREATIVE, GROWTH & OPS WORKSTATION ISLANDS BERHADAPAN (Bawah) ===
     { kind: 'bookshelf', col: 1, row: 10, solid: true },
     { kind: 'cabinet', col: 1, row: 12, solid: true },
     { kind: 'floor_lamp', col: 1, row: 14, solid: true },
+    { kind: 'desk_monitor', col: 3, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 4, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 5, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 3, row: 11, solid: true },
     { kind: 'desk_monitor', col: 4, row: 11, solid: true },
     { kind: 'desk_monitor', col: 5, row: 11, solid: true },
     { kind: 'sofa', col: 6, row: 14, solid: true },
     { kind: 'sofa', col: 7, row: 14, solid: true },
 
-    // Growth & Marketing Cluster
+    // Growth & Marketing Island (Berhadapan)
+    { kind: 'desk_monitor', col: 10, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 11, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 12, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 10, row: 11, solid: true },
     { kind: 'desk_monitor', col: 11, row: 11, solid: true },
     { kind: 'desk_monitor', col: 12, row: 11, solid: true },
-    { kind: 'whiteboard', col: 11, row: 9, solid: true },
+    { kind: 'whiteboard', col: 14, row: 10, solid: true },
     { kind: 'plant', col: 9, row: 14, solid: true },
 
-    // Operations & Architecture Cluster
+    // Operations & Architecture Island (Berhadapan)
+    { kind: 'desk_monitor', col: 16, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 17, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 18, row: 10, solid: true, facing: 'north' },
+    { kind: 'desk_monitor', col: 19, row: 10, solid: true, facing: 'north' },
     { kind: 'desk_monitor', col: 16, row: 11, solid: true },
     { kind: 'desk_monitor', col: 17, row: 11, solid: true },
     { kind: 'desk_monitor', col: 18, row: 11, solid: true },
@@ -401,11 +423,11 @@ export const FLOOR_ROOM_LABELS: Record<FloorNumber, readonly RoomLabelSpec[]> = 
   1: [
     { title: '☕ LOUNGE', col: 4.5, row: 0, accent: '#fbbf24' },
     { title: '📋 MEETING ROOM', col: 12.5, row: 0, accent: '#38bdf8' },
-    { title: '👔 MANAGER (ARIA)', col: 20.5, row: 0, accent: '#fcd34d' },
+    { title: '👔 MANAGER', col: 20.5, row: 0, accent: '#fcd34d' },
     { title: '🪜 TANGGA', col: 25.8, row: 0, accent: '#cbd5e1' },
-    { title: '🎨 FRONTEND (FIRA)', col: 4.5, row: 9, accent: '#f472b6' },
-    { title: '⚙️ BACKEND (BIMA)', col: 12, row: 9, accent: '#34d399' },
-    { title: '🧪 QA & MOBILE', col: 18.5, row: 9, accent: '#22d3ee' },
+    { title: '🎨 FRONTEND', col: 4.5, row: 9, accent: '#f472b6' },
+    { title: '⚙️ BACKEND', col: 11.5, row: 9, accent: '#34d399' },
+    { title: '🧪 QA & MOBILE', col: 16.5, row: 9, accent: '#22d3ee' },
     { title: '📚 DEVOPS & SERVER', col: 24.5, row: 9, accent: '#a5b4fc' },
   ],
   2: [

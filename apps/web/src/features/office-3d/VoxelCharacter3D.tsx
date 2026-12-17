@@ -417,13 +417,23 @@ export function VoxelCharacter3D({
     >();
     for (const item of FLOOR_FURNITURE[floor]) {
       if (item.kind === 'desk_monitor' || item.kind === 'meeting_table') {
-        map.set(`${item.col},${item.row + 1}`, {
-          offsetX: 0,
-          offsetZ: -0.12,
-          seatY: -0.03,
-          yaw: Math.PI, // Menghadap layar/meja (-Z)
-          isDesk: true,
-        });
+        if (item.facing === 'north') {
+          map.set(`${item.col},${item.row - 1}`, {
+            offsetX: 0,
+            offsetZ: 0.12,
+            seatY: -0.03,
+            yaw: 0, // Menghadap layar meja sisi selatan (+Z)
+            isDesk: true,
+          });
+        } else {
+          map.set(`${item.col},${item.row + 1}`, {
+            offsetX: 0,
+            offsetZ: -0.12,
+            seatY: -0.03,
+            yaw: Math.PI, // Menghadap layar/meja (-Z)
+            isDesk: true,
+          });
+        }
       } else if (item.kind === 'park_bench' || item.kind === 'sofa') {
         map.set(`${item.col},${item.row + 1}`, {
           offsetX: 0,

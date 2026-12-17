@@ -24,6 +24,17 @@ function getServerLedColor(status: TaskStatus | 'IDLE'): string {
   return '#38bdf8';
 }
 
+/**
+ * Otomatis mengarahkan bagian depan furnitur (rak buku, kabinet, sofa, server rack, dll.)
+ * agar selalu menghadap KE DALAM RUANGAN / LORONG, bukan menghadap tembok!
+ */
+function getWallFacingRotationY(item: FurniturePlacement): number {
+  if (item.row >= 14) return Math.PI; // Menempel dinding depan bawah -> hadap -Z (ke lorong dalam)
+  if (item.col <= 1 && item.row > 1) return Math.PI / 2; // Menempel dinding kiri -> hadap +X (ke dalam)
+  if (item.col >= 25 && item.row > 1) return -Math.PI / 2; // Menempel dinding kanan -> hadap -X (ke dalam)
+  return 0; // Menempel dinding belakang atas atau di tengah -> hadap +Z (ke dalam)
+}
+
 function FurnitureItem3D({
   item,
   floor,
@@ -38,12 +49,16 @@ function FurnitureItem3D({
   const [x, z] = tileToWorld(item.col, item.row);
   const [hovered, setHovered] = useState(false);
   const customGlb = CUSTOM_FURNITURE_GLB[item.kind];
+  const wallRotY = getWallFacingRotationY(item);
 
   const renderVoxel = () => {
     switch (item.kind) {
     case 'desk_monitor':
       return (
-        <group position={[x, 0, z]}>
+        <group
+          position={[x, 0, z]}
+          rotation={[0, item.facing === 'north' ? Math.PI : 0, 0]}
+        >
           {/* Meja kayu oak terang modern (Cozy Studio) */}
           <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.92, 0.07, 0.64]} />
@@ -117,10 +132,7 @@ function FurnitureItem3D({
 
     case 'server_rack':
       return (
-        <group
-          position={[x, 0, z]}
-          rotation={[0, item.col >= 25 ? -Math.PI / 2 : 0, 0]}
-        >
+        <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
           <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.76, 1.44, 0.72]} />
             <meshStandardMaterial
@@ -151,7 +163,7 @@ function FurnitureItem3D({
 
     case 'sofa':
       return (
-        <group position={[x, 0, z]}>
+        <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
           <mesh position={[0, 0.22, 0.06]} castShadow receiveShadow>
             <boxGeometry args={[0.9, 0.3, 0.66]} />
             <meshStandardMaterial color="#d6a77a" roughness={0.88} />
@@ -278,7 +290,7 @@ function FurnitureItem3D({
 
     case 'bookshelf':
       return (
-        <group position={[x, 0, z]}>
+        <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
           <mesh position={[0, 0.65, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.84, 1.3, 0.42]} />
             <meshStandardMaterial color="#78350f" roughness={0.8} />
@@ -509,7 +521,7 @@ function FurnitureItem3D({
 
       case 'cabinet':
         return (
-          <group position={[x, 0, z]}>
+          <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
             <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
               <boxGeometry args={[0.88, 0.84, 0.48]} />
               <meshStandardMaterial color="#d4a373" roughness={0.72} />
@@ -598,7 +610,7 @@ function FurnitureItem3D({
 
   if (customGlb && item.kind !== 'stairs_up' && item.kind !== 'stairs_down') {
     return (
-      <group position={[x, 0, z]}>
+      <group position={[x, 0, z]} rotation={[0, wallRotY, 0]}>
         <CustomGlbModel entry={customGlb} fallback={renderVoxel()} />
       </group>
     );
